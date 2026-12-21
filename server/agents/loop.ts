@@ -52,8 +52,8 @@ export async function runAgent(opts: {
         thinking: { type: 'adaptive', display: 'summarized' },
         output_config: { effort: 'medium' },
         cache_control: { type: 'ephemeral' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default', // if Claude declines (security topics can trigger this), another model continues
+        // If Claude declines (security topics can trigger this), another model continues. Haiku has no server-side fallback.
+        ...(opts.model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
       })
       messages.push({ role: 'assistant', content: res.content })
       usage.inputTokens += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0)

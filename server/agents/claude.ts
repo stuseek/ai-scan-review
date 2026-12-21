@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const LEAD_MODEL = process.env.LEAD_MODEL ?? 'claude-opus-5-5'
-export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-opus-5-5'
+export const LEAD_MODEL = process.env.LEAD_MODEL ?? 'claude-haiku-5-5'
+export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-haiku-5-5'
 
 // Agents run only when there are Claude credentials: an API key, a token, or an "ant auth login" profile.
 export const agentsEnabled = Boolean(
@@ -25,7 +25,10 @@ const PRICES: Record<string, number[]> = {
 
 export function cost(model: string, usage: BetaUsage) {
   const [input, output, cacheRead, cacheWrite] = PRICES[model] ?? PRICES['claude-opus-5-5']
+  const prompt = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
+  const k = model === 'claude-haiku-5-5' && prompt > 100_000 ? 5 : 1 // Haiku 5.5 costs 5x for prompts over 100K tokens
   return (
+    k *
     (usage.input_tokens * input +
       usage.output_tokens * output +
       (usage.cache_read_input_tokens ?? 0) * cacheRead +
