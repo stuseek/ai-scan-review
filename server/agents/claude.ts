@@ -1,0 +1,35 @@
+import Anthropic from '@anthropic-ai/sdk'
+import type { BetaUsage } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+export const LEAD_MODEL = process.env.LEAD_MODEL ?? 'claude-opus-5-5'
+export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-opus-5-5'
+
+// Agents run only when there are Claude credentials: an API key, a token, or an "ant auth login" profile.
+export const agentsEnabled = Boolean(
+  process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || existsSync(join(homedir(), '.config/anthropic')),
+)
+
+let client: Anthropic | undefined
+export const claude = () => (client ??= new Anthropic())
+
+// USD per million tokens: input, output, cache read, cache write. An estimate for the UI, not billing.
+const PRICES: Record<string, number[]> = {
+  'claude-opus-5-5': [4, 20, 0.2, 5],
+  'claude-sonnet-5-5': [2, 10, 0.1, 2.5],
+  'claude-haiku-5-5': [0.1, 0.5, 0.01, 0.125],
+  'claude-opus-4-8': [5, 25, 0.5, 6.25], // fallback model for declined requests
+}
+
+export function cost(model: string, usage: BetaUsage) {
+  const [input, output, cacheRead, cacheWrite] = PRICES[model] ?? PRICES['claude-opus-5-5']
+  return (
+    (usage.input_tokens * input +
+      usage.output_tokens * output +
+      (usage.cache_read_input_tokens ?? 0) * cacheRead +
+      (usage.cache_creation_input_tokens ?? 0) * cacheWrite) /
+    1e6
+  )
+}
