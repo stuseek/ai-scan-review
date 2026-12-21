@@ -35,6 +35,6 @@ export type Report = {
   summary: string
   topRisks: { findingId: string; title: string; why: string; fix: string }[]
   nextSteps: string[]
-  pentestPlan: { findingId: string; endpoint: string; request: string; expected: string; note: string }[]
+  pentestPlan: { findingId: string; endpoint: string; parameter: string; auth: string; check: string }[]
   byAgents: boolean
 }

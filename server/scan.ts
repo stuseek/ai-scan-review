@@ -48,10 +48,11 @@ export async function runScan(id: string, repoUrl: string) {
       try {
         report = await reviewWithAgents(id, repoUrl, dir, files, findings)
       } catch (err) {
-        // keep the scanner results, say that the AI part failed
+        // the lead stopped: build the report from whatever verdicts the specialists already gave
         const message = err instanceof Error ? err.message : String(err)
         emit(id, 'pipeline', 'agents_failed', { message })
-        report.summary = `AI review failed (${message}). ${report.summary}`
+        report = basicReport(findings)
+        report.summary = `The lead agent stopped: ${message}. This report uses the specialists' verdicts without the lead's summary. ${report.summary}`
       }
     }
     updateScan(id, { status: 'done', findings, report, finishedAt: new Date().toISOString() })

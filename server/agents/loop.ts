@@ -66,7 +66,7 @@ export async function runAgent(opts: {
         if (block.type === 'text' && block.text.trim()) emit(scanId, label, 'message', { text: block.text })
         if (block.type === 'fallback') emit(scanId, label, 'fallback', { from: block.from.model, to: block.to.model })
       }
-      if (res.stop_reason === 'refusal') throw new Error('Claude declined this task')
+      if (res.stop_reason === 'refusal') throw new Error(`Claude declined this step (${res.stop_details?.category ?? 'no category'})`)
 
       const calls = res.content.filter((b) => b.type === 'tool_use')
       if (!calls.length) {
