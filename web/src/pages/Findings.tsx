@@ -58,6 +58,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
         <span className="ml-auto text-muted">{matching.length} of {scan.findings.length}</span>
       </div>
       <div className="panel overflow-x-auto">
+        {pager}
         <table className="w-full min-w-[860px]">
           <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Verdict</th><th>Found by</th></tr></thead>
           <tbody>

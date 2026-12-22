@@ -69,21 +69,37 @@ export const Crumbs = ({ items }: { items: { name: string; to?: string }[] }) =>
   </nav>
 )
 
+// 1 … 4 5 6 … 12
+function pageNumbers(current: number, pages: number) {
+  const near = Array.from({ length: pages }, (_, i) => i).filter((i) => i === 0 || i === pages - 1 || Math.abs(i - current) <= 1)
+  return near.flatMap((n, i) => (i > 0 && n - near[i - 1] > 1 ? [null, n] : [n]))
+}
+
 // Splits a list into pages. "start" is the index of the item that must be visible first.
-export function usePages<T>(items: T[], size: number, start = 0) {
+export function usePages<T>(items: T[], defaultSize: number, start = 0) {
+  const [size, setSize] = useState(defaultSize)
   const [page, setPage] = useState(Math.floor(Math.max(0, start) / size))
   const pages = Math.max(1, Math.ceil(items.length / size))
   const current = Math.min(page, pages - 1)
   const from = current * size
-  const pager = pages > 1 && (
-    <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-[13px] text-muted">
-      <span>{from + 1}–{Math.min(from + size, items.length)} of {items.length}</span>
-      <span className="flex items-center gap-2">
+  const pager = items.length > defaultSize && (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-[13px] text-muted">
+      <span className="flex items-center gap-3">
+        {from + 1}–{Math.min(from + size, items.length)} of {items.length}
+        <select aria-label="Rows per page" className="field" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>
+          {[1, 2, 4].map((n) => <option key={n} value={defaultSize * n}>{defaultSize * n} per page</option>)}
+        </select>
+      </span>
+      <span className="flex flex-wrap items-center gap-1">
         <button className="btn disabled:opacity-40" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
-        <span>Page {current + 1} of {pages}</span>
+        {pageNumbers(current, pages).map((n, i) =>
+          n === null
+            ? <span key={i} className="px-1">…</span>
+            : <button key={i} className={'btn ' + (n === current ? 'btn-primary' : '')} aria-label={'Page ' + (n + 1)} aria-current={n === current ? 'page' : undefined} onClick={() => setPage(n)}>{n + 1}</button>,
+        )}
         <button className="btn disabled:opacity-40" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>Next</button>
       </span>
-    </div>
+    </nav>
   )
   return { shown: items.slice(from, from + size), pager, setPage }
 }
