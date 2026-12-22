@@ -3,7 +3,7 @@ import { SEVERITIES } from '../../../server/types'
 import type { Finding, Meta, Scan } from '../api'
 import type { AgentRun } from '../runs'
 import { Empty, Severity, usePages } from '../ui'
-import { FindingActions } from './FindingActions'
+import { FindingActions, canFix, type RowAction } from './FindingActions'
 
 const VERDICTS: Record<string, string> = { confirmed: 'Confirmed', false_positive: 'False positive', unsure: 'Unsure', none: 'Not reviewed' }
 const verdictOf = (f: Finding) => f.verdict ?? 'none'
@@ -15,6 +15,15 @@ type Props = { scan: Scan; meta: Meta; actionRuns: AgentRun[]; onChange: () => v
 export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Props) {
   const [filters, setFilters] = useState({ ...NO_FILTERS, state })
   const [open, setOpen] = useState(openId)
+  const [start, setStart] = useState<RowAction>()
+  const toggle = (id: string) => {
+    setOpen(open === id ? null : id)
+    setStart(undefined)
+  }
+  const act = (id: string, action: RowAction) => {
+    setOpen(id)
+    setStart(action)
+  }
   const agentName = (id?: string) => meta.agents.find((a) => a.id === id?.split(' ')[0])?.name ?? id
 
   useEffect(() => {
@@ -59,22 +68,36 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
       </div>
       <div className="panel overflow-x-auto">
         {pager}
-        <table className="w-full min-w-[860px]">
-          <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Verdict</th><th>Found by</th></tr></thead>
+        <table className="w-full min-w-[1060px]">
+          <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Verdict</th><th>Found by</th><th>Actions</th></tr></thead>
           <tbody>
             {shown.map((f) => (
               <Fragment key={f.id}>
-                <tr id={f.id} onClick={() => setOpen(open === f.id ? null : f.id)} className={`cursor-pointer ${open === f.id ? 'bg-selected' : 'hover:bg-hover'}`}>
+                <tr id={f.id} onClick={() => toggle(f.id)} className={`cursor-pointer ${open === f.id ? 'bg-selected' : 'hover:bg-hover'}`}>
                   <td><Severity value={f.severity} /></td>
-                  <td><button aria-expanded={open === f.id} className="text-left font-medium">{f.title}</button>{scan.number > 1 && !f.known && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}</td>
-                  <td className="font-mono text-xs break-all">{f.file}{f.line ? ':' + f.line : ''}</td>
+                  <td><button aria-expanded={open === f.id} className="text-left font-medium"><span aria-hidden className={`mr-2 inline-block text-muted ${open === f.id ? 'rotate-90' : ''}`}>›</span>{f.title}</button>{scan.number > 1 && !f.known && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}</td>
+                  <td className="min-w-44 font-mono text-xs break-all">{f.file}{f.line ? ':' + f.line : ''}</td>
                   <td>{f.category}</td>
                   <td className="whitespace-nowrap">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? ', fix ready' : ''}</td>
                   <td className="whitespace-nowrap">{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
+                  <td className="py-1.5!" onClick={(e) => e.stopPropagation()}>
+                    {scan.status === 'done' ? (
+                      <span className="flex gap-1 whitespace-nowrap">
+                        {f.verdict === 'false_positive'
+                          ? <button className="btn" onClick={() => act(f.id, 'unmark')}>Not a false positive</button>
+                          : <>
+                              {f.patch
+                                ? <button className="btn" onClick={() => toggle(f.id)}>View fix</button>
+                                : <button className="btn disabled:opacity-40" disabled={!canFix(f, meta)} title={canFix(f, meta) ? 'Write a fix and check it' : meta.agentsEnabled ? 'This package comes in through another one' : 'Needs an ANTHROPIC_API_KEY'} onClick={() => act(f.id, 'fix')}>Fix</button>}
+                              <button className="btn" onClick={() => act(f.id, 'mark')}>False positive</button>
+                            </>}
+                      </span>
+                    ) : <span className="text-muted">After the scan</span>}
+                  </td>
                 </tr>
-                {open === f.id && <tr><td colSpan={6} className="bg-inset">
+                {open === f.id && <tr><td colSpan={7} className="bg-inset">
                   <Details f={f} reviewer={agentName(f.reviewedBy)} />
-                  {scan.status === 'done' && <FindingActions scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
+                  {scan.status === 'done' && <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
                 </td></tr>}
               </Fragment>
             ))}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { findingAction, type Finding, type Meta, type Scan } from '../api'
 import { runName, type AgentRun } from '../runs'
 import { ErrorText, StatusIcon, repoName } from '../ui'
@@ -7,9 +7,13 @@ import { Feed } from './Feed'
 const CHECK = { fixed: 'Fixed', present: 'Still present', unsure: 'Not sure' }
 const WORKING = { revalidate: 'Checking the newest code…', fix: 'Writing and checking a fix…', pr: 'Opening the pull request…', mark: 'Saving…' }
 
-type Props = { scan: Scan; f: Finding; meta: Meta; runs: AgentRun[]; onChange: () => void }
+type Props = { scan: Scan; f: Finding; meta: Meta; runs: AgentRun[]; onChange: () => void; start?: RowAction }
 
-export function FindingActions({ scan, f, meta, runs, onChange }: Props) {
+export type RowAction = 'fix' | 'mark' | 'unmark' // a button in the table row, it opens the finding and starts here
+
+export const canFix = (f: Finding, meta: Meta) => meta.agentsEnabled && !(f.package && !f.package.direct) && !f.patch?.prUrl
+
+export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) {
   const [busy, setBusy] = useState<keyof typeof WORKING | null>(null)
   const [error, setError] = useState('')
   const { patch, recheck } = f
@@ -17,7 +21,7 @@ export function FindingActions({ scan, f, meta, runs, onChange }: Props) {
   const canCheck = meta.agentsEnabled || f.package
 
   const wrong = f.verdict === 'false_positive'
-  const [marking, setMarking] = useState(false)
+  const [marking, setMarking] = useState(start === 'mark')
   const [reason, setReason] = useState('')
 
   async function run(action: keyof typeof WORKING, body = {}) {
@@ -33,11 +37,19 @@ export function FindingActions({ scan, f, meta, runs, onChange }: Props) {
     setBusy(null)
   }
 
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    if (start === 'fix') run('fix')
+    if (start === 'unmark') run('mark', { verdict: 'confirmed' })
+  }, [])
+
   return (
     <div className="max-w-[100ch] space-y-3 border-t border-line pt-3 pb-2">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn disabled:opacity-50" disabled={!!busy || !canCheck} onClick={() => run('revalidate')}>Revalidate</button>
-        <button className="btn disabled:opacity-50" disabled={!!busy || !meta.agentsEnabled || transitive || !!patch?.prUrl} onClick={() => run('fix')}>{patch ? 'Create a new fix' : 'Create fix'}</button>
+        <button className="btn disabled:opacity-50" disabled={!!busy || !canFix(f, meta)} onClick={() => run('fix')}>{patch ? 'Create a new fix' : 'Create fix'}</button>
         {wrong
           ? <button className="btn disabled:opacity-50" disabled={!!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
           : <button className="btn disabled:opacity-50" disabled={!!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
