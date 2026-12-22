@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { z } from 'zod'
 import { maskSecrets } from '../scanners/secrets.js'
@@ -10,8 +10,9 @@ const LOCK_FILE = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/
 const ROUTE = /\b(app|router|server|api)\.(get|post|put|patch|delete|all)\(\s*['"`]([^'"`]+)['"`]/i
 const MOUNT = /\.use\(\s*['"`]([^'"`]+)['"`]\s*,\s*([\w.]+)/
 
-// The agents' tools. They only read the downloaded repo: paths can't leave it,
+// The agents' tools. They work on the downloaded copy of the repo: paths can't leave it,
 // nothing is executed, and secret values are masked before the model sees them.
+// Only the Fixer gets replace_lines, the one tool that writes.
 export function repoTools(dir: string, files: string[]) {
   const root = resolve(dir)
   const read = (path: string) => {
@@ -98,5 +99,24 @@ export function repoTools(dir: string, files: string[]) {
     },
   }
 
-  return { list_files, read_file, grep, list_routes, find_usages, read }
+  const replace_lines: Tool = {
+    name: 'replace_lines',
+    description: 'Replace a range of lines in an existing file. old_text must be the current text of these lines, copied from read_file without the line numbers. Line numbers after the change shift, so read the file again before the next change in it.',
+    schema: z.strictObject({ path: z.string(), from_line: z.number(), to_line: z.number(), old_text: z.string(), new_text: z.string() }),
+    run: async ({ path, from_line, to_line, old_text, new_text }) => {
+      if (!files.includes(path)) throw new Error('No such file')
+      if (new_text.includes('****')) throw new Error('new_text contains a masked secret value')
+      const lines = (await read(path)).split('\n')
+      const current = lines.slice(from_line - 1, to_line).join('\n')
+      if (old_text.trim() !== current.trim() && old_text.trim() !== maskSecrets(current).trim()) {
+        throw new Error('old_text does not match these lines. They are now:\n' + maskSecrets(current))
+      }
+      lines.splice(from_line - 1, to_line - from_line + 1, ...(new_text ? new_text.split('\n') : []))
+      await writeFile(resolve(root, path), lines.join('\n'))
+      const from = Math.max(1, from_line - 5)
+      return 'Changed. The code there is now:\n' + maskSecrets(lines.slice(from - 1, from_line + new_text.split('\n').length + 5).map((l, i) => `${from + i}: ${l}`).join('\n'))
+    },
+  }
+
+  return { list_files, read_file, grep, list_routes, find_usages, replace_lines, read }
 }

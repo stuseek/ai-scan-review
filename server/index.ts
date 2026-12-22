@@ -5,11 +5,17 @@ import { resolve } from 'node:path'
 import { z } from 'zod'
 import { createScan, getEvents, getRunLog, getScan, listRuns, listScans, type ScanEvent } from './db.js'
 import { bus } from './events.js'
+import { createFix, openPullRequest, revalidate } from './fix.js'
 import { GITHUB_URL } from './github.js'
 import { meta } from './meta.js'
 import { runScan } from './scan.js'
 
 const app = Fastify({ logger: true })
+
+// Only JSON requests can change something. Browsers do not let other websites send those here.
+app.addHook('onRequest', async (req, reply) => {
+  if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return reply.code(415).send({ error: 'Send JSON' })
+})
 
 const NewScan = z.object({
   repoUrl: z.string().trim().regex(GITHUB_URL, 'Use a public GitHub repo URL, like https://github.com/owner/repo'),
@@ -30,6 +36,23 @@ app.get('/api/meta', async () => meta())
 
 app.get<{ Params: { id: string } }>('/api/scans/:id', async (req, reply) => {
   return getScan(req.params.id) ?? reply.code(404).send({ error: 'Scan not found' })
+})
+
+// Actions on one finding. The answer comes when the work is done, the agent's steps go to /events meanwhile.
+const actions = { revalidate, fix: createFix, pr: openPullRequest }
+
+app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/scans/:id/findings/:findingId/:action', async (req, reply) => {
+  const scan = getScan(req.params.id)
+  const finding = scan?.findings.find((f) => f.id === req.params.findingId)
+  const action = Object.hasOwn(actions, req.params.action) && actions[req.params.action as keyof typeof actions]
+  if (!scan || !finding || !action) return reply.code(404).send({ error: 'Not found' })
+  if (scan.status !== 'done') return reply.code(409).send({ error: 'Wait until the scan is done' })
+  try {
+    await action(scan, finding)
+    return { ok: true }
+  } catch (err) {
+    return reply.code(502).send({ error: (err as Error).message })
+  }
 })
 
 app.get<{ Params: { id: string } }>('/api/scans/:id/runs', async (req) => listRuns(req.params.id))

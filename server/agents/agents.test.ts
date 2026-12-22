@@ -82,4 +82,18 @@ describe('agent loop', () => {
     const toolResult = getEvents('scan-2').find((e) => e.type === 'tool_result')!
     expect(toolResult.data).toMatchObject({ isError: true, output: 'Error: Path is outside the repository' })
   })
+
+  it('goes on when the finish tool refuses the result', async () => {
+    create
+      .mockResolvedValueOnce(reply([{ type: 'tool_use', id: 't1', name: 'done', input: { answer: 'bad' } }]))
+      .mockResolvedValueOnce(reply([{ type: 'tool_use', id: 't2', name: 'done', input: { answer: 'good' } }]))
+    const result = await runAgent({
+      scanId: 'scan-3', label: 'test', agent: 'test', model: 'claude-opus-5-5', system: 'system', prompt: 'Try', tools: [],
+      finish: {
+        name: 'done', description: 'Finish', schema: z.strictObject({ answer: z.string() }),
+        run: ({ answer }) => { if (answer === 'bad') throw new Error('Syntax error'); return 'Saved.' },
+      },
+    })
+    expect(result).toEqual({ answer: 'good' })
+  })
 })

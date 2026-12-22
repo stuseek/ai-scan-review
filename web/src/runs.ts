@@ -24,14 +24,14 @@ export type AgentRun = {
 
 // "Dependencies", or "Dependencies #2" for a re-run
 export const runName = (agents: AgentInfo[], run: AgentRun) =>
-  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.split(' ')[1]].filter(Boolean).join(' ')
+  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.match(/#\d+/)?.[0]].filter(Boolean).join(' ')
 
 export function agentRuns(events: ScanEvent[]): AgentRun[] {
   const runs = new Map<string, AgentRun>()
   for (const e of events) {
     if (e.agent === 'pipeline') continue
     let run = runs.get(e.agent)
-    if (!run) {
+    if (!run || e.type === 'started') {
       run = { label: e.agent, agent: e.agent.split(' ')[0], status: 'running', startedAt: e.at, inputTokens: 0, outputTokens: 0, cost: 0, toolCalls: 0, newFindings: 0, rejected: 0, events: [] }
       runs.set(e.agent, run)
     }

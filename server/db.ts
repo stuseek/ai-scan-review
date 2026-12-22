@@ -45,6 +45,13 @@ db.exec(`
     started_at TEXT NOT NULL,
     finished_at TEXT
   );
+  CREATE TABLE IF NOT EXISTS fixes (
+    finding_id TEXT NOT NULL,
+    scan_id TEXT NOT NULL,
+    base_commit TEXT NOT NULL,
+    files TEXT NOT NULL,
+    PRIMARY KEY (scan_id, finding_id)
+  );
 `)
 
 // scans that were running when the server stopped will never finish
@@ -101,6 +108,23 @@ export function getScan(id: string): Scan | null {
     createdAt: row.created_at,
     finishedAt: row.finished_at,
   }
+}
+
+export function updateFinding(scanId: string, findingId: string, fields: Partial<Finding>) {
+  const findings = getScan(scanId)!.findings.map((f) => (f.id === findingId ? { ...f, ...fields } : f))
+  updateScan(scanId, { findings })
+}
+
+// The changed files of a proposed fix, kept until the user opens the PR.
+export type FixFiles = { baseCommit: string; files: { path: string; content: string }[] }
+
+export function saveFix(scanId: string, findingId: string, fix: FixFiles) {
+  db.prepare('INSERT OR REPLACE INTO fixes (scan_id, finding_id, base_commit, files) VALUES (?, ?, ?, ?)').run(scanId, findingId, fix.baseCommit, JSON.stringify(fix.files))
+}
+
+export function getFix(scanId: string, findingId: string): FixFiles | null {
+  const row: any = db.prepare('SELECT * FROM fixes WHERE scan_id = ? AND finding_id = ?').get(scanId, findingId)
+  return row && { baseCommit: row.base_commit, files: JSON.parse(row.files) }
 }
 
 export function listScans() {

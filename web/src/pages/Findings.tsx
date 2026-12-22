@@ -1,14 +1,18 @@
 import { Fragment, useEffect, useState } from 'react'
 import { SEVERITIES } from '../../../server/types'
 import type { Finding, Meta, Scan } from '../api'
+import type { AgentRun } from '../runs'
 import { Empty, Severity } from '../ui'
+import { FindingActions } from './FindingActions'
 
 const VERDICTS: Record<string, string> = { confirmed: 'Confirmed', false_positive: 'False positive', unsure: 'Unsure', none: 'Not reviewed' }
 const verdictOf = (f: Finding) => f.verdict ?? 'none'
 const CATEGORIES = ['secret', 'code', 'dependency', 'ci'] // order inside one severity
 const NO_FILTERS = { text: '', severity: '', category: '', verdict: '', source: '' }
 
-export function Findings({ scan, meta, openId }: { scan: Scan; meta: Meta; openId: string | null }) {
+type Props = { scan: Scan; meta: Meta; actionRuns: AgentRun[]; onChange: () => void; openId: string | null }
+
+export function Findings({ scan, meta, actionRuns, onChange, openId }: Props) {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [open, setOpen] = useState(openId)
   const agentName = (id?: string) => meta.agents.find((a) => a.id === id?.split(' ')[0])?.name ?? id
@@ -57,10 +61,13 @@ export function Findings({ scan, meta, openId }: { scan: Scan; meta: Meta; openI
                   <td><button aria-expanded={open === f.id} className="text-left font-medium">{f.title}</button></td>
                   <td className="font-mono text-xs break-all">{f.file}{f.line ? ':' + f.line : ''}</td>
                   <td>{f.category}</td>
-                  <td className="whitespace-nowrap">{VERDICTS[verdictOf(f)]}</td>
+                  <td className="whitespace-nowrap">{VERDICTS[verdictOf(f)]}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? ', fix ready' : ''}</td>
                   <td className="whitespace-nowrap">{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
                 </tr>
-                {open === f.id && <tr><td colSpan={6} className="bg-inset"><Details f={f} reviewer={agentName(f.reviewedBy)} /></td></tr>}
+                {open === f.id && <tr><td colSpan={6} className="bg-inset">
+                  <Details f={f} reviewer={agentName(f.reviewedBy)} />
+                  {scan.status === 'done' && <FindingActions scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
+                </td></tr>}
               </Fragment>
             ))}
           </tbody>
@@ -77,7 +84,7 @@ export function Findings({ scan, meta, openId }: { scan: Scan; meta: Meta; openI
 }
 
 const Details = ({ f, reviewer }: { f: Finding; reviewer?: string }) => (
-  <div className="max-w-[100ch] space-y-3 py-1">
+  <div className="max-w-[100ch] space-y-3 pt-1 pb-3">
     {f.snippet && (
       <pre className="overflow-x-auto border-l-3 border-accent bg-surface px-3 py-2 font-mono text-xs leading-5"><span className="mr-4 text-muted select-none">{f.line}</span>{f.snippet}</pre>
     )}

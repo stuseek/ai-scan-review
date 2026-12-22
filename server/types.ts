@@ -20,7 +20,13 @@ export type Finding = {
   reason?: string
   reviewedBy?: string
   foundBy?: string // the agent found it, not a scanner
+  // set by the actions on the finding page
+  recheck?: Check & { at: string }
+  patch?: { summary: string; diff: string; check: Check; prUrl?: string }
 }
+
+// Is the problem still in the code?
+export type Check = { verdict: 'fixed' | 'present' | 'unsure'; reason: string; breaksCode?: boolean }
 
 export type Rule = {
   id: string

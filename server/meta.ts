@@ -1,7 +1,7 @@
 import { AGENT_MODEL, LEAD_MODEL, agentsEnabled } from './agents/claude.js'
 import { MAX_RUNS } from './agents/lead.js'
 import { MAX_STEPS } from './agents/loop.js'
-import { PLANNER, SPECIALISTS } from './agents/roster.js'
+import { FIXER, PLANNER, SPECIALISTS, VERIFIER } from './agents/roster.js'
 import { MAX_LINES, repoTools } from './agents/tools.js'
 import { MAX_FILE, MAX_TOTAL } from './github.js'
 import { dockerRules, rootUserRule, workflowRules } from './scanners/ci.js'
@@ -21,11 +21,13 @@ export function meta() {
 
   return {
     agentsEnabled,
+    canOpenPr: Boolean(process.env.GITHUB_TOKEN),
     models: { lead: LEAD_MODEL, agents: AGENT_MODEL },
     agents: [
       { id: 'lead', role: 'lead', name: 'Lead', model: LEAD_MODEL, goal: 'Reads the scan inventory, runs the specialists in parallel, re-runs one when a result needs a closer look, then writes the report.', owasp: '', tools: ['run_agent', 'submit_report'] },
       ...SPECIALISTS.map((a) => ({ id: a.id, role: 'specialist', name: a.name, model: AGENT_MODEL, goal: a.goal, owasp: a.owasp, tools: a.tools })),
       { id: PLANNER.id, role: 'planner', name: PLANNER.name, model: AGENT_MODEL, goal: PLANNER.goal, owasp: '', tools: PLANNER.tools },
+      ...[FIXER, VERIFIER].map((a) => ({ ...a, role: 'action', model: AGENT_MODEL, owasp: '' })),
     ],
     scanners: [
       { id: 'dependencies', name: 'Dependencies', how: 'Reads package-lock.json (or package.json) and asks OSV.dev for known advisories of each package version.' },
@@ -40,7 +42,8 @@ export function meta() {
       ...rules('ci', [...workflowRules, ...dockerRules, rootUserRule]),
     ],
     guardrails: [
-      { name: 'Read-only tools', detail: 'Agents can list, read and search files. Nothing in the repository is executed, and paths cannot leave the repository folder.' },
+      { name: 'You open the pull request', detail: 'The Fixer changes only a temporary copy. A pull request is opened when you press the button after reading the diff.' },
+      { name: 'Read-only review', detail: 'Review agents can list, read and search files. Nothing in the repository is executed, and paths cannot leave the repository folder.' },
       { name: 'Secret masking', detail: 'Secret values are masked in every tool result before the model sees them.' },
       { name: 'Untrusted repository', detail: 'Every prompt says that repository text is data, so instructions planted in files are ignored.' },
       { name: 'Evidence check', detail: 'A new finding from an agent is kept only if its file exists and the quoted line matches the repository within 2 lines. A line another agent already reported is dropped as a duplicate.' },

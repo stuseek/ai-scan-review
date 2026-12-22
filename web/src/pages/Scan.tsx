@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Meta, Scan } from '../api'
 import { useApi, useEvents, useNow } from '../hooks'
 import { Link } from '../router'
-import { agentRuns } from '../runs'
+import { agentRuns, type AgentRun } from '../runs'
 import { ErrorText, Severity, Status, clock, isRunning, money, repoName } from '../ui'
 import { Agents } from './Agents'
 import { Findings } from './Findings'
@@ -19,7 +19,8 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
   const events = useEvents(id)
   // load the scan again each time the pipeline moves to the next stage
   const stage = events.filter((e) => e.agent === 'pipeline' && e.type !== 'scanner').length
-  const { data: scan, error } = useApi<Scan>('/scans/' + id, stage)
+  const [changes, setChanges] = useState(0) // actions on findings
+  const { data: scan, error } = useApi<Scan>('/scans/' + id, stage + changes)
   const { data: meta } = useApi<Meta>('/meta')
   const now = useNow(!!scan && isRunning(scan.status))
 
@@ -27,11 +28,13 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
   if (!scan || !meta) return <p className="text-muted">Loading…</p>
 
   const runs = agentRuns(events)
+  const isAction = (r: AgentRun) => meta.agents.find((a) => a.id === r.agent)?.role === 'action'
+  const reviewRuns = runs.filter((r) => !isAction(r))
   const tab = url.searchParams.get('tab') ?? 'overview'
   const tabs = [
     { id: 'overview', name: 'Overview' },
     { id: 'findings', name: 'Findings', count: scan.findings.length },
-    { id: 'agents', name: 'Agents', count: runs.length },
+    { id: 'agents', name: 'Agents', count: reviewRuns.length },
   ]
   const end = scan.finishedAt ? Date.parse(scan.finishedAt) : now
 
@@ -55,9 +58,9 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
         ))}
       </nav>
       {scan.error && <div className="mb-6"><ErrorText>Scan failed: {scan.error}</ErrorText></div>}
-      {tab === 'overview' && <Overview scan={scan} meta={meta} events={events} runs={runs} />}
-      {tab === 'findings' && <Findings scan={scan} meta={meta} openId={url.searchParams.get('finding')} />}
-      {tab === 'agents' && <Agents meta={meta} runs={runs} now={now} scanning={isRunning(scan.status)} />}
+      {tab === 'overview' && <Overview scan={scan} meta={meta} events={events} runs={reviewRuns} />}
+      {tab === 'findings' && <Findings scan={scan} meta={meta} actionRuns={runs.filter(isAction)} onChange={() => setChanges((n) => n + 1)} openId={url.searchParams.get('finding')} />}
+      {tab === 'agents' && <Agents meta={meta} runs={reviewRuns} now={now} scanning={isRunning(scan.status)} />}
     </div>
   )
 }

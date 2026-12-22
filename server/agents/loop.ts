@@ -84,8 +84,8 @@ export async function runAgent(opts: {
           let isError = false
           try {
             const input = tool.schema.parse(call.input)
-            if (tool === finish) result = input
             output = await tool.run(input)
+            if (tool === finish) result = input // the finish tool can throw to refuse the result, then the agent goes on
           } catch (err) {
             output = 'Error: ' + (err instanceof Error ? err.message : String(err))
             isError = true

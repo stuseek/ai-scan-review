@@ -1,0 +1,172 @@
+import { createTwoFilesPatch } from 'diff'
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { z } from 'zod'
+import { AGENT_MODEL, agentsEnabled } from './agents/claude.js'
+import { runAgent, type Tool } from './agents/loop.js'
+import { FIXER, FIXER_PROMPT, VERIFIER, VERIFIER_PROMPT } from './agents/roster.js'
+import { repoTools } from './agents/tools.js'
+import { getFix, saveFix, updateFinding, type Scan } from './db.js'
+import { downloadRepo, github, repoPath } from './github.js'
+import { scanDependencies } from './scanners/deps.js'
+import { listFiles } from './scanners/files.js'
+import { maskSecrets } from './scanners/secrets.js'
+import type { Check, Finding } from './types.js'
+
+const submitFix = z.strictObject({ summary: z.string().describe('What you changed and why it fixes the problem, 1-3 sentences for the pull request') })
+const submitCheck = z.strictObject({
+  verdict: z.enum(['fixed', 'present', 'unsure']),
+  reason: z.string().describe('What in the code shows it, with file and line, 1-3 sentences'),
+  breaksCode: z.boolean().describe('true only if the proposed fix breaks the program'),
+})
+
+const ATTEMPTS = 2
+
+async function withRepo<T>(repoUrl: string, work: (dir: string, commit: string) => Promise<T>) {
+  const dir = await mkdtemp(join(tmpdir(), 'fix-'))
+  try {
+    const { sha } = (await (await github(repoPath(repoUrl) + '/commits/HEAD')).json()) as { sha: string }
+    await downloadRepo(repoUrl, dir, sha)
+    return await work(dir, sha)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+async function runOn(scan: Scan, f: Finding, dir: string, files: string[], agent: typeof FIXER, system: string, finish: Tool, extra = '') {
+  if (!agentsEnabled) throw new Error('This needs the agents. Add ANTHROPIC_API_KEY to .env.')
+  const tools = repoTools(dir, files)
+  return runAgent({
+    scanId: scan.id,
+    label: `${agent.id} ${f.id}`,
+    agent: agent.id,
+    model: AGENT_MODEL,
+    system,
+    prompt: [
+      `${f.title}, ${f.file}${f.line ? ':' + f.line : ''}`,
+      f.snippet && 'Code: ' + f.snippet,
+      f.details && 'Details: ' + f.details,
+      f.reason && 'Why it is a problem: ' + f.reason,
+      'Suggested fix: ' + f.fix,
+      extra,
+    ].filter(Boolean).join('\n'),
+    tools: agent.tools.map((name) => tools[name as keyof typeof tools] as Tool),
+    finish,
+  })
+}
+
+// Packages are checked against OSV.dev, code is checked by an agent.
+async function check(scan: Scan, f: Finding, dir: string, files: string[], diff = ''): Promise<Check> {
+  if (f.package) {
+    const found = (await scanDependencies(dir)).find((d) => d.package!.name === f.package!.name)
+    return found ? { verdict: 'present', reason: `${found.title}. ${found.fix}` } : { verdict: 'fixed', reason: `No version of ${f.package.name} with known vulnerabilities is used.` }
+  }
+  const finish: Tool = { name: 'submit_check', description: 'Submit the answer.', schema: submitCheck, run: () => 'Saved.' }
+  return (await runOn(scan, f, dir, files, VERIFIER, VERIFIER_PROMPT, finish, diff && 'Proposed fix, already applied:\n' + diff)) as Check
+}
+
+// Checks the finding against the newest code in the repository.
+export function revalidate(scan: Scan, f: Finding) {
+  return withRepo(scan.repoUrl, async (dir) => {
+    const result = await check(scan, f, dir, await listFiles(dir))
+    updateFinding(scan.id, f.id, { recheck: { ...result, at: new Date().toISOString() } })
+  })
+}
+
+// Parses changed JS and JSON files (without running them), so a fix never has a syntax error.
+async function checkSyntax(dir: string, paths: string[]) {
+  for (const path of paths) {
+    if (path.endsWith('.json')) JSON.parse(await readFile(join(dir, path), 'utf8'))
+    if (/\.[cm]?js$/.test(path)) {
+      await promisify(execFile)(process.execPath, ['--check', join(dir, path)]).catch((err) => {
+        throw new Error(`Syntax error in ${path}:\n${err.stderr.replaceAll(dir + '/', '').slice(0, 500)}`)
+      })
+    }
+  }
+}
+
+// Changes the code in a temporary copy, checks the result, and saves the diff. Nothing is sent to GitHub.
+// When the check finds something wrong, the Fixer gets one more attempt with that feedback.
+export function createFix(scan: Scan, f: Finding) {
+  if (f.package && !f.package.direct) throw new Error(`${f.package.name} comes in through another package. Upgrade that package instead.`)
+  return withRepo(scan.repoUrl, async (dir, baseCommit) => {
+    // The old lock file keeps the old version. Without it the check reads the versions from package.json.
+    if (f.package) await rm(join(dir, 'package-lock.json'), { force: true })
+    const files = await listFiles(dir)
+    const before = new Map(await Promise.all(files.map(async (path) => [path, await readFile(join(dir, path), 'utf8')] as const)))
+    const changes = async () => {
+      const changed: { path: string; content: string }[] = []
+      for (const [path, old] of before) {
+        const content = await readFile(join(dir, path), 'utf8')
+        if (content !== old) changed.push({ path, content })
+      }
+      return changed
+    }
+    const finish: Tool = {
+      name: 'submit_fix',
+      description: 'Submit the finished change. Fails if a changed file has a syntax error.',
+      schema: submitFix,
+      run: async () => {
+        await checkSyntax(dir, (await changes()).map((c) => c.path))
+        return 'Saved.'
+      },
+    }
+
+    let feedback = ''
+    for (let attempt = 1; ; attempt++) {
+      const { summary } = (await runOn(scan, f, dir, files, FIXER, FIXER_PROMPT, finish, feedback)) as z.infer<typeof submitFix>
+      const changed = await changes()
+      if (!changed.length) throw new Error('The agent made no change: ' + summary)
+      const diff = changed.map((c) => createTwoFilesPatch('a/' + c.path, 'b/' + c.path, before.get(c.path)!, c.content).replace(/^=+\n/, '')).join('')
+
+      const result = await check(scan, f, dir, files, maskSecrets(diff))
+      if ((result.verdict !== 'fixed' || result.breaksCode) && attempt < ATTEMPTS) {
+        feedback = `Your first change is already in the files, but the check found a problem. ${result.reason}\nYour change so far:\n${maskSecrets(diff)}`
+        continue
+      }
+      saveFix(scan.id, f.id, { baseCommit, files: changed })
+      updateFinding(scan.id, f.id, { patch: { summary, diff: maskSecrets(diff), check: result } })
+      return
+    }
+  })
+}
+
+// Opens a pull request with the saved fix. Runs only when the user presses the button.
+export async function openPullRequest(scan: Scan, f: Finding) {
+  const fix = getFix(scan.id, f.id)
+  if (!fix || !f.patch) throw new Error('Create a fix first')
+  if (f.patch.prUrl) throw new Error('The pull request is already open')
+  if (!process.env.GITHUB_TOKEN) throw new Error('Add GITHUB_TOKEN to .env to open pull requests')
+
+  const repo = repoPath(scan.repoUrl)
+  const call = async (path: string, body?: unknown): Promise<any> => (await github(repo + path, body)).json()
+  const { default_branch, permissions } = await call('')
+  if (!permissions?.push) throw new Error('Your GitHub token cannot write to this repository')
+
+  const title = `Fix: ${f.title}`
+  const branch = `ai-scan-review/fix-${f.id}-${Date.now()}`
+  const tree = await call('/git/trees', {
+    base_tree: fix.baseCommit,
+    tree: fix.files.map((file) => ({ path: file.path, mode: '100644', type: 'blob', content: file.content })),
+  })
+  const commit = await call('/git/commits', { message: title, tree: tree.sha, parents: [fix.baseCommit] })
+  await call('/git/refs', { ref: 'refs/heads/' + branch, sha: commit.sha })
+  const pr = await call('/pulls', {
+    title,
+    head: branch,
+    base: default_branch,
+    body: [
+      `**${f.severity}** in ${f.file}${f.line ? ':' + f.line : ''}`,
+      f.patch.summary,
+      `Check after the fix: **${f.patch.check.verdict}**. ${f.patch.check.reason}`,
+      f.patch.check.breaksCode && '**This change may break the code, see above.**',
+      f.package && 'Run `npm install` to update the lock file.',
+      f.category === 'secret' && 'The old value stays in the git history, so rotate it.',
+      'Written by an AI agent. The tests were not run: review and test before merging.',
+    ].filter(Boolean).join('\n\n'),
+  })
+  updateFinding(scan.id, f.id, { patch: { ...f.patch, prUrl: pr.html_url } })
+}

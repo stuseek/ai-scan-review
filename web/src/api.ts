@@ -29,10 +29,11 @@ export type Run = {
   finished_at: string | null
 }
 
-export type AgentInfo = { id: string; role: 'lead' | 'specialist' | 'planner'; name: string; model: string; goal: string; owasp: string; tools: string[] }
+export type AgentInfo = { id: string; role: 'lead' | 'specialist' | 'planner' | 'action'; name: string; model: string; goal: string; owasp: string; tools: string[] }
 
 export type Meta = {
   agentsEnabled: boolean
+  canOpenPr: boolean
   models: { lead: string; agents: string }
   agents: AgentInfo[]
   scanners: { id: string; name: string; how: string }[]
@@ -50,3 +51,6 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const startScan = (repoUrl: string) =>
   api<{ id: string }>('/scans', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repoUrl }) })
+
+export const findingAction = (scanId: string, findingId: string, action: 'revalidate' | 'fix' | 'pr') =>
+  api(`/scans/${scanId}/findings/${findingId}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })

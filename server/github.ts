@@ -6,19 +6,30 @@ export const MAX_FILE = 1024 * 1024 // skip files over 1 MB
 export const MAX_TOTAL = 200 * 1024 * 1024 // refuse repos over 200 MB unpacked
 const SKIP = /(^|\/)(node_modules|\.git|dist|build|coverage)\/|\.(png|jpe?g|gif|ico|svg|woff2?|ttf|eot|zip|gz|tgz|jar|mp4|mp3|pdf|exe|dll|so|dylib|wasm|min\.js)$/i
 
-// Downloads the default branch as a tarball and unpacks it into dir.
-// No git clone: nothing from the repo is executed, links are not unpacked.
-export async function downloadRepo(repoUrl: string, dir: string) {
-  const [, owner, repo] = repoUrl.match(GITHUB_URL)!
+// One GitHub API call. The token is optional for reading and required for opening a PR.
+export async function github(path: string, body?: unknown) {
   const headers: Record<string, string> = { 'user-agent': 'ai-scan-review' }
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
-
-  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/tarball`, {
+  const res = await fetch('https://api.github.com' + path, {
+    method: body ? 'POST' : 'GET',
+    body: body ? JSON.stringify(body) : undefined,
     headers,
     signal: AbortSignal.timeout(120_000),
   })
   if (res.status === 404) throw new Error('Repository not found or not public')
-  if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}: ${((await res.json().catch(() => ({}))) as { message?: string }).message ?? ''}`)
+  return res
+}
+
+export function repoPath(repoUrl: string) {
+  const [, owner, repo] = repoUrl.match(GITHUB_URL)!
+  return `/repos/${owner}/${repo}`
+}
+
+// Downloads one commit (or the default branch) as a tarball and unpacks it into dir.
+// No git clone: nothing from the repo is executed, links are not unpacked.
+export async function downloadRepo(repoUrl: string, dir: string, commit = '') {
+  const res = await github(`${repoPath(repoUrl)}/tarball/${commit}`)
 
   let total = 0
   let files = 0
