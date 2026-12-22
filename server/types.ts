@@ -14,7 +14,7 @@ export type Finding = {
   snippet?: string
   details?: string
   fix: string
-  package?: { name: string; version: string; dev: boolean; direct: boolean }
+  package?: { name: string; version: string; dev: boolean; direct: boolean; fixedIn?: string }
   // set by the agents
   verdict?: 'confirmed' | 'false_positive' | 'unsure'
   reason?: string

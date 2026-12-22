@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { repoTools } from './agents/tools.js'
 import { createScan, getScan, saveFix, updateScan } from './db.js'
 import { openPullRequest } from './fix.js'
+import { isBreaking } from './override.js'
 import type { Finding } from './types.js'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -56,4 +57,10 @@ it('writes nothing when the token has no write access', async () => {
   const scan = scanWithFix()
   await expect(openPullRequest(scan, scan.findings[0])).rejects.toThrow('cannot write')
   expect(calls.every((c) => c.method === 'GET')).toBe(true)
+})
+
+it('knows which version steps can break the code', () => {
+  expect(isBreaking('1.2.3', '1.9.0')).toBe(false)
+  expect(isBreaking('0.4.23', '1.1.4')).toBe(true)
+  expect(isBreaking('0.5.3', '0.6.1')).toBe(true)
 })

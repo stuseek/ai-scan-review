@@ -11,13 +11,12 @@ type Props = { scan: Scan; f: Finding; meta: Meta; runs: AgentRun[]; onChange: (
 
 export type RowAction = 'fix' | 'mark' | 'unmark' // a button in the table row, it opens the finding and starts here
 
-export const canFix = (f: Finding, meta: Meta) => meta.agentsEnabled && !(f.package && !f.package.direct) && !f.patch?.prUrl
+export const canFix = (f: Finding, meta: Meta) => (meta.agentsEnabled || (f.package && !f.package.direct)) && !f.patch?.prUrl
 
 export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) {
   const [busy, setBusy] = useState<keyof typeof WORKING | null>(null)
   const [error, setError] = useState('')
   const { patch, recheck } = f
-  const transitive = f.package && !f.package.direct
   const canCheck = meta.agentsEnabled || f.package
 
   const wrong = f.verdict === 'false_positive'
@@ -54,8 +53,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
           ? <button className="btn disabled:opacity-50" disabled={!!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
           : <button className="btn disabled:opacity-50" disabled={!!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
         {busy && <span className="flex items-center gap-2 text-fg-2"><StatusIcon status="running" />{WORKING[busy]}</span>}
-        {!busy && !meta.agentsEnabled && <span className="text-muted">Needs an ANTHROPIC_API_KEY.</span>}
-        {!busy && transitive && <span className="text-muted">No automatic fix: this package comes in through another one.</span>}
+        {!busy && !canFix(f, meta) && !patch?.prUrl && <span className="text-muted">Needs an ANTHROPIC_API_KEY.</span>}
       </div>
       {marking && !wrong && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setMarking(false); run('mark', { verdict: 'false_positive', reason }) }}>
@@ -74,7 +72,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
           <Diff text={patch.diff} />
           <p><b className="font-semibold">Check after the fix: {CHECK[patch.check.verdict].toLowerCase()}.</b> {patch.check.reason}</p>
           {patch.check.breaksCode && <ErrorText>This fix may break the code. Read the check above before you use it.</ErrorText>}
-          <p className="text-muted">The project's tests were not run.{f.package && ' Run npm install to update the lock file.'}{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
+          <p className="text-muted">The project's tests were not run.{f.package?.direct && ' Run npm install to update the lock file.'}{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
           {patch.prUrl ? (
             <a className="btn" href={patch.prUrl} target="_blank" rel="noreferrer">View pull request</a>
           ) : (

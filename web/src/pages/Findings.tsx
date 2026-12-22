@@ -88,7 +88,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
                           : <>
                               {f.patch
                                 ? <button className="btn" onClick={() => toggle(f.id)}>View fix</button>
-                                : <button className="btn disabled:opacity-40" disabled={!canFix(f, meta)} title={canFix(f, meta) ? 'Write a fix and check it' : meta.agentsEnabled ? 'This package comes in through another one' : 'Needs an ANTHROPIC_API_KEY'} onClick={() => act(f.id, 'fix')}>Fix</button>}
+                                : <button className="btn disabled:opacity-40" disabled={!canFix(f, meta)} title={canFix(f, meta) ? 'Write a fix and check it' : 'Needs an ANTHROPIC_API_KEY'} onClick={() => act(f.id, 'fix')}>Fix</button>}
                               <button className="btn" onClick={() => act(f.id, 'mark')}>False positive</button>
                             </>}
                       </span>

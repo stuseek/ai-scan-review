@@ -26,16 +26,16 @@ export async function readPackages(dir: string) {
     for (const [path, p] of Object.entries<any>(lock.packages)) {
       if (!path.includes('node_modules/')) continue
       const name = path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length)
-      packages.push({ name, version: p.version, dev: !!p.dev, direct: direct.has(name) })
+      packages.push({ name, version: p.version, dev: !!p.dev, direct: direct.has(name) && path === 'node_modules/' + name })
     }
   } else if (lock?.dependencies) {
-    const walk = (deps: Record<string, any>) => {
+    const walk = (deps: Record<string, any>, top: boolean) => {
       for (const [name, p] of Object.entries(deps)) {
-        packages.push({ name, version: p.version, dev: !!p.dev, direct: direct.has(name) })
-        if (p.dependencies) walk(p.dependencies)
+        packages.push({ name, version: p.version, dev: !!p.dev, direct: top && direct.has(name) })
+        if (p.dependencies) walk(p.dependencies, false)
       }
     }
-    walk(lock.dependencies)
+    walk(lock.dependencies, true)
   } else if (pkgJson) {
     for (const [deps, dev] of [[pkgJson.dependencies, false], [pkgJson.devDependencies, true]] as const) {
       for (const [name, range] of Object.entries<string>(deps ?? {})) {
@@ -132,9 +132,9 @@ export async function scanDependencies(dir: string) {
       file,
       details: lines.join('\n'),
       fix: upgradeTo
-        ? `Upgrade ${pkg.name} to ${upgradeTo} or later${pkg.direct ? '' : ' (it comes in through another package, so upgrade that one)'}.`
+        ? `Upgrade ${pkg.name} to ${upgradeTo} or later.${pkg.direct ? '' : ' It comes in through another package: upgrade that one, or set the version with "overrides" in package.json.'}`
         : `No fixed version is published. Replace or remove ${pkg.name}.`,
-      package: pkg,
+      package: { ...pkg, fixedIn: upgradeTo },
     })
   })
   return findings

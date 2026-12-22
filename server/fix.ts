@@ -12,6 +12,7 @@ import { repoTools } from './agents/tools.js'
 import { getFix, saveFix, updateFinding, type Scan } from './db.js'
 import { downloadRepo, github, repoPath } from './github.js'
 import { scanDependencies } from './scanners/deps.js'
+import { isBreaking, overridePackage } from './override.js'
 import { listFiles } from './scanners/files.js'
 import { maskSecrets } from './scanners/secrets.js'
 import type { Check, Finding } from './types.js'
@@ -61,8 +62,13 @@ async function runOn(scan: Scan, f: Finding, dir: string, files: string[], agent
 // Packages are checked against OSV.dev, code is checked by an agent.
 async function check(scan: Scan, f: Finding, dir: string, files: string[], diff = ''): Promise<Check> {
   if (f.package) {
-    const found = (await scanDependencies(dir)).find((d) => d.package!.name === f.package!.name)
-    return found ? { verdict: 'present', reason: `${found.title}. ${found.fix}` } : { verdict: 'fixed', reason: `No version of ${f.package.name} with known vulnerabilities is used.` }
+    // a nested package can be there in several versions, each one is its own finding
+    const { name, version, direct } = f.package
+    const vulnerable = (await scanDependencies(dir)).filter((d) => d.package!.name === name)
+    const found = vulnerable.find((d) => (direct ? d.package!.direct : d.package!.version === version))
+    if (found) return { verdict: 'present', reason: `${found.title}. ${found.fix}` }
+    const others = vulnerable.map((d) => d.package!.version).join(', ')
+    return { verdict: 'fixed', reason: `${name}@${version} is not used any more.${others && ` Other versions with known vulnerabilities are: ${others}.`}` }
   }
   const finish: Tool = { name: 'submit_check', description: 'Submit the answer.', schema: submitCheck, run: () => 'Saved.' }
   return (await runOn(scan, f, dir, files, VERIFIER, VERIFIER_PROMPT, finish, diff && 'Proposed fix, already applied:\n' + diff)) as Check
@@ -88,11 +94,39 @@ async function checkSyntax(dir: string, paths: string[]) {
   }
 }
 
+// A package that comes in through another one: no agent is needed, npm does the work.
+async function fixNested(scan: Scan, f: Finding, dir: string, baseCommit: string) {
+  const { name, version, fixedIn } = f.package!
+  if (!fixedIn) throw new Error(`No fixed version of ${name} is published`)
+  const read = (path: string) => readFile(join(dir, path), 'utf8')
+  const before = await read('package.json')
+  await overridePackage(dir, name, version, fixedIn)
+  const after = await read('package.json')
+
+  const result = await check(scan, f, dir, [])
+  if (result.verdict !== 'fixed') throw new Error(`npm keeps ${name}@${version} even with an override. Upgrade the package that uses it.`)
+  const breaksCode = isBreaking(version, fixedIn)
+  if (breaksCode) result.reason += ` ${fixedIn} is a big step from ${version}: the package that uses ${name} was not made for it, so test it well.`
+  saveFix(scan.id, f.id, { baseCommit, files: [{ path: 'package.json', content: after }, { path: 'package-lock.json', content: await read('package-lock.json') }] })
+  updateFinding(scan.id, f.id, {
+    package: f.package,
+    patch: {
+      summary: `Sets ${name} to ${fixedIn} or later with "overrides" in package.json, also for the packages that ask for the old version. package-lock.json is updated too.`,
+      diff: createTwoFilesPatch('a/package.json', 'b/package.json', before, after).replace(/^=+\n/, ''),
+      check: { ...result, breaksCode },
+    },
+  })
+}
+
 // Changes the code in a temporary copy, checks the result, and saves the diff. Nothing is sent to GitHub.
 // When the check finds something wrong, the Fixer gets one more attempt with that feedback.
 export function createFix(scan: Scan, f: Finding) {
-  if (f.package && !f.package.direct) throw new Error(`${f.package.name} comes in through another package. Upgrade that package instead.`)
   return withRepo(scan.repoUrl, async (dir, baseCommit) => {
+    if (f.package) {
+      const now = (await scanDependencies(dir)).find((d) => d.id === f.id)
+      if (!now) throw new Error(`${f.package.name}@${f.package.version} is not in the newest code any more`)
+      if (!now.package!.direct) return fixNested(scan, { ...f, package: now.package }, dir, baseCommit)
+    }
     // The old lock file keeps the old version. Without it the check reads the versions from package.json.
     if (f.package) await rm(join(dir, 'package-lock.json'), { force: true })
     const files = await listFiles(dir)
@@ -163,7 +197,7 @@ export async function openPullRequest(scan: Scan, f: Finding) {
       f.patch.summary,
       `Check after the fix: **${f.patch.check.verdict}**. ${f.patch.check.reason}`,
       f.patch.check.breaksCode && '**This change may break the code, see above.**',
-      f.package && 'Run `npm install` to update the lock file.',
+      f.package?.direct && 'Run `npm install` to update the lock file.',
       f.category === 'secret' && 'The old value stays in the git history, so rotate it.',
       'Written by an AI agent. The tests were not run: review and test before merging.',
     ].filter(Boolean).join('\n\n'),

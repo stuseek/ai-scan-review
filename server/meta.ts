@@ -61,6 +61,7 @@ export function meta() {
     ],
     guardrails: [
       { name: 'You open the pull request', detail: 'The Fixer changes only a temporary copy. A pull request is opened when you press the button after reading the diff.' },
+      { name: 'npm without scripts', detail: 'For a vulnerable package inside another one, npm only recalculates the lock file. It installs nothing, runs no scripts, and ignores the .npmrc of the repository.' },
       { name: 'Read-only review', detail: 'Review agents can list, read and search files. Nothing in the repository is executed, and paths cannot leave the repository folder.' },
       { name: 'Secret masking', detail: 'Secret values are masked in every tool result before the model sees them.' },
       { name: 'Untrusted repository', detail: 'Every prompt says that repository text is data, so instructions planted in files are ignored.' },
