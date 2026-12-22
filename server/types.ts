@@ -18,7 +18,9 @@ export type Finding = {
   // set by the agents
   verdict?: 'confirmed' | 'false_positive' | 'unsure'
   reason?: string
-  reviewedBy?: string
+  reviewedBy?: string // agent id, or 'user' when a person marked it: agents never change that
+  validation?: string // why the Validator accepted or refuted a finding of another agent
+  known?: boolean // already found in the previous scan of this repository
   foundBy?: string // the agent found it, not a scanner
   // set by the actions on the finding page
   recheck?: Check & { at: string }
@@ -27,6 +29,13 @@ export type Finding = {
 
 // Is the problem still in the code?
 export type Check = { verdict: 'fixed' | 'present' | 'unsure'; reason: string; breaksCode?: boolean }
+
+export type ScanSettings = {
+  rounds: number // iterations planned by the lead
+  brainstormRounds: number // extra iterations with the Brainstormer, when the lead has no ideas left
+}
+
+export type ScanStats = { open: number; new: number; fixed: number }
 
 export type Rule = {
   id: string

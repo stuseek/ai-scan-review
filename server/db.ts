@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Finding, Report } from './types.js'
+import type { Finding, Report, ScanSettings, ScanStats } from './types.js'
 
 const path = process.env.DB_PATH ?? 'data/scans.db'
 mkdirSync(dirname(path), { recursive: true })
@@ -16,6 +16,9 @@ db.exec(`
     error TEXT,
     findings TEXT NOT NULL DEFAULT '[]',
     report TEXT,
+    settings TEXT NOT NULL,
+    fixed TEXT NOT NULL DEFAULT '[]',
+    stats TEXT,
     created_at TEXT NOT NULL,
     finished_at TEXT
   );
@@ -64,6 +67,9 @@ export type Scan = {
   error: string | null
   findings: Finding[]
   report: Report | null
+  settings: ScanSettings
+  fixed: Finding[] // in the previous scan, but not in this one
+  number: number // 1 = the first scan of this repository
   createdAt: string
   finishedAt: string | null
 }
@@ -77,26 +83,30 @@ export type ScanEvent = {
   at: string
 }
 
-export function createScan(repoUrl: string) {
+export function createScan(repoUrl: string, settings: ScanSettings) {
   const id = randomUUID()
-  db.prepare('INSERT INTO scans (id, repo_url, status, created_at) VALUES (?, ?, ?, ?)').run(id, repoUrl, 'queued', new Date().toISOString())
+  db.prepare('INSERT INTO scans (id, repo_url, status, settings, created_at) VALUES (?, ?, ?, ?, ?)').run(id, repoUrl, 'queued', JSON.stringify(settings), new Date().toISOString())
   return id
 }
 
-export function updateScan(id: string, fields: { status?: string; error?: string; findings?: Finding[]; report?: Report; finishedAt?: string }) {
+export function updateScan(id: string, fields: { status?: string; error?: string; findings?: Finding[]; report?: Report; fixed?: Finding[]; stats?: ScanStats; finishedAt?: string }) {
   const columns = Object.entries({
     status: fields.status,
     error: fields.error,
     findings: fields.findings && JSON.stringify(fields.findings),
     report: fields.report && JSON.stringify(fields.report),
+    fixed: fields.fixed && JSON.stringify(fields.fixed),
+    stats: fields.stats && JSON.stringify(fields.stats),
     finished_at: fields.finishedAt,
   }).filter(([, value]) => value !== undefined)
   const set = columns.map(([name]) => name + ' = ?').join(', ')
   db.prepare(`UPDATE scans SET ${set} WHERE id = ?`).run(...columns.map(([, value]) => value), id)
 }
 
+const NUMBER = '(SELECT COUNT(*) FROM scans b WHERE lower(b.repo_url) = lower(s.repo_url) AND b.created_at <= s.created_at) AS number'
+
 export function getScan(id: string): Scan | null {
-  const row: any = db.prepare('SELECT * FROM scans WHERE id = ?').get(id)
+  const row: any = db.prepare(`SELECT s.*, ${NUMBER} FROM scans s WHERE id = ?`).get(id)
   if (!row) return null
   return {
     id: row.id,
@@ -105,6 +115,9 @@ export function getScan(id: string): Scan | null {
     error: row.error,
     findings: JSON.parse(row.findings),
     report: row.report && JSON.parse(row.report),
+    settings: JSON.parse(row.settings),
+    fixed: JSON.parse(row.fixed),
+    number: row.number,
     createdAt: row.created_at,
     finishedAt: row.finished_at,
   }
@@ -127,15 +140,42 @@ export function getFix(scanId: string, findingId: string): FixFiles | null {
   return row && { baseCommit: row.base_commit, files: JSON.parse(row.files) }
 }
 
+// The newest finished scan of the same repository.
+export function previousScan(repoUrl: string) {
+  const row: any = db.prepare("SELECT id FROM scans WHERE lower(repo_url) = lower(?) AND status = 'done' ORDER BY created_at DESC LIMIT 1").get(repoUrl)
+  return row && getScan(row.id)
+}
+
+export function isScanning(repoUrl: string) {
+  return !!db.prepare("SELECT 1 FROM scans WHERE lower(repo_url) = lower(?) AND status NOT IN ('done', 'failed')").get(repoUrl)
+}
+
+// A project in the UI is all scans of one repository, so there is no separate table for it.
 export function listScans() {
-  const rows: any[] = db.prepare('SELECT id, repo_url, status, report, created_at FROM scans ORDER BY created_at DESC LIMIT 50').all()
+  const rows: any[] = db
+    .prepare(`SELECT s.id, s.repo_url, s.status, s.report, s.settings, s.stats, s.created_at, s.finished_at, ${NUMBER},
+      (SELECT SUM(cost) FROM agent_runs r WHERE r.scan_id = s.id) AS cost
+      FROM scans s ORDER BY s.created_at DESC LIMIT 500`)
+    .all()
   return rows.map((r) => ({
     id: r.id,
     repoUrl: r.repo_url,
+    number: r.number,
     status: r.status,
     risk: r.report ? JSON.parse(r.report).risk : null,
+    settings: JSON.parse(r.settings),
+    stats: r.stats && JSON.parse(r.stats),
+    cost: r.cost,
     createdAt: r.created_at,
+    finishedAt: r.finished_at,
   }))
+}
+
+export function agentStats() {
+  return db
+    .prepare(`SELECT agent, COUNT(*) AS runs, SUM(status = 'failed') AS failed, AVG(cost) AS cost,
+      AVG((julianday(finished_at) - julianday(started_at)) * 86400) AS seconds FROM agent_runs GROUP BY agent`)
+    .all() as { agent: string; runs: number; failed: number; cost: number; seconds: number }[]
 }
 
 export function addEvent(scanId: string, agent: string, type: string, data: Record<string, unknown>): ScanEvent {

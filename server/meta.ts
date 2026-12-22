@@ -1,8 +1,11 @@
 import { AGENT_MODEL, LEAD_MODEL, agentsEnabled } from './agents/claude.js'
-import { MAX_RUNS } from './agents/lead.js'
-import { MAX_STEPS } from './agents/loop.js'
-import { FIXER, PLANNER, SPECIALISTS, VERIFIER } from './agents/roster.js'
+import { CONTEXT_LIMIT, MAX_STEPS } from './agents/loop.js'
+import { MAX_TASKS } from './agents/review.js'
+import {
+  BRAINSTORMER, BRAINSTORMER_PROMPT, FIXER, FIXER_PROMPT, LEAD, LEAD_PROMPT, PLANNER, PLANNER_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, VERIFIER, VERIFIER_PROMPT, specialistPrompt,
+} from './agents/roster.js'
 import { MAX_LINES, repoTools } from './agents/tools.js'
+import { agentStats } from './db.js'
 import { MAX_FILE, MAX_TOTAL } from './github.js'
 import { dockerRules, rootUserRule, workflowRules } from './scanners/ci.js'
 import { codeRules } from './scanners/code.js'
@@ -14,6 +17,10 @@ import type { Rule } from './types.js'
 const rules = (scanner: string, list: Rule[]) =>
   list.map((r) => ({ scanner, id: r.id, title: r.title, severity: r.severity, fix: r.fix, pattern: r.pattern.source }))
 
+type AgentDef = { id: string; name: string; goal: string; owasp?: string; tools: string[] }
+
+const agent = (role: string, { id, name, goal, owasp = '', tools }: AgentDef, prompt: string, model = AGENT_MODEL) => ({ id, role, name, goal, owasp, tools, model, prompt })
+
 export function meta() {
   const tools = Object.values(repoTools('.', []))
     .filter((t) => typeof t === 'object')
@@ -24,11 +31,15 @@ export function meta() {
     canOpenPr: Boolean(process.env.GITHUB_TOKEN),
     models: { lead: LEAD_MODEL, agents: AGENT_MODEL },
     agents: [
-      { id: 'lead', role: 'lead', name: 'Lead', model: LEAD_MODEL, goal: 'Reads the scan inventory, runs the specialists in parallel, re-runs one when a result needs a closer look, then writes the report.', owasp: '', tools: ['run_agent', 'submit_report'] },
-      ...SPECIALISTS.map((a) => ({ id: a.id, role: 'specialist', name: a.name, model: AGENT_MODEL, goal: a.goal, owasp: a.owasp, tools: a.tools })),
-      { id: PLANNER.id, role: 'planner', name: PLANNER.name, model: AGENT_MODEL, goal: PLANNER.goal, owasp: '', tools: PLANNER.tools },
-      ...[FIXER, VERIFIER].map((a) => ({ ...a, role: 'action', model: AGENT_MODEL, owasp: '' })),
+      agent('lead', LEAD, LEAD_PROMPT, LEAD_MODEL),
+      agent('brainstormer', BRAINSTORMER, BRAINSTORMER_PROMPT),
+      ...SPECIALISTS.map((a) => agent('specialist', a, specialistPrompt(a))),
+      agent('validator', VALIDATOR, VALIDATOR_PROMPT),
+      agent('planner', PLANNER, PLANNER_PROMPT),
+      agent('action', FIXER, FIXER_PROMPT),
+      agent('action', VERIFIER, VERIFIER_PROMPT),
     ],
+    agentStats: agentStats(),
     scanners: [
       { id: 'dependencies', name: 'Dependencies', how: 'Reads package-lock.json (or package.json) and asks OSV.dev for known advisories of each package version.' },
       { id: 'secrets', name: 'Secrets', how: 'Regex rules for keys and tokens. Values are masked to the first 4 characters.' },
@@ -41,17 +52,26 @@ export function meta() {
       ...rules('code', codeRules),
       ...rules('ci', [...workflowRules, ...dockerRules, rootUserRule]),
     ],
+    context: [
+      { name: 'Fresh start', detail: 'Every agent run is a new conversation. Agents never see the messages of other agents.' },
+      { name: 'Shared memory', detail: 'The scan keeps one list of findings, verdicts and finished tasks. Each agent gets a short brief from it, only for its area.' },
+      { name: 'Limited brief', detail: 'The brief has at most 60 findings and the last 40 tasks, most severe first. Vulnerable packages are listed by name only.' },
+      { name: 'Old results are dropped', detail: `When a conversation grows over ${CONTEXT_LIMIT / 1000}K tokens, the API removes the oldest tool results and keeps the last 4. The agent can read a file again.` },
+      { name: 'Rescan', detail: 'Known findings, verdicts and your marks go into the next scan, so agents spend their time on what is new.' },
+    ],
     guardrails: [
       { name: 'You open the pull request', detail: 'The Fixer changes only a temporary copy. A pull request is opened when you press the button after reading the diff.' },
       { name: 'Read-only review', detail: 'Review agents can list, read and search files. Nothing in the repository is executed, and paths cannot leave the repository folder.' },
       { name: 'Secret masking', detail: 'Secret values are masked in every tool result before the model sees them.' },
       { name: 'Untrusted repository', detail: 'Every prompt says that repository text is data, so instructions planted in files are ignored.' },
-      { name: 'Evidence check', detail: 'A new finding from an agent is kept only if its file exists and the quoted line matches the repository within 2 lines. A line another agent already reported is dropped as a duplicate.' },
+      { name: 'Evidence check', detail: 'A new finding from an agent is kept only if its file exists and the quoted line matches the repository within 2 lines. A line that is already reported is dropped as a duplicate.' },
+      { name: 'Second opinion', detail: 'The Validator tries to refute every new finding of the specialists. Only what survives is confirmed.' },
+      { name: 'Your verdict wins', detail: 'A finding you mark as false positive stays that way in later scans. Agents cannot change it and are told not to report it again.' },
       { name: 'Step limit', detail: `Each agent stops after ${MAX_STEPS} model calls.` },
-      { name: 'Run limit', detail: `The lead can start at most ${MAX_RUNS} agent runs per scan.` },
+      { name: 'Iteration limit', detail: `You set the number of iterations. Each one has at most ${MAX_TASKS} tasks, plus a review of every scanner finding in the first one.` },
       { name: 'Read limit', detail: `read_file returns at most ${MAX_LINES} lines per call.` },
       { name: 'Download limits', detail: `Files over ${MAX_FILE / 1024 / 1024} MB are skipped, repositories over ${MAX_TOTAL / 1024 / 1024} MB are refused.` },
-      { name: 'Graceful failure', detail: 'If an agent fails or declines, the lead gets the error and goes on. If the lead fails, the report is built from the verdicts the specialists already gave.' },
+      { name: 'Graceful failure', detail: 'If an agent fails or declines, the others go on and the lead sees the error in the next iteration. If the lead fails, the report is built from the verdicts the specialists already gave.' },
       { name: 'Full logs', detail: 'Every agent run is saved: system prompt, task, all messages, tool calls and results, tokens and cost.' },
     ],
   }

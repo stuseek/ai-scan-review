@@ -18,14 +18,19 @@ export function fingerprint(...parts: (string | number | undefined)[]) {
 // Runs line-based regex rules over the given files.
 export async function matchRules(dir: string, files: string[], rules: Rule[], category: Category) {
   const findings: Finding[] = []
+  const seen = new Map<string, number>()
   for (const file of files) {
     const lines = (await readFile(join(dir, file), 'utf8')).split('\n')
     lines.forEach((text, i) => {
       if (text.length > 500) return // minified or generated code
       for (const rule of rules) {
         if (!rule.pattern.test(text)) continue
+        // the id uses the text of the line, not its number, so a finding keeps its id when code above it changes
+        const key = [category, rule.id, file, text.trim()].join(':')
+        const copy = (seen.get(key) ?? 0) + 1
+        seen.set(key, copy)
         findings.push({
-          id: fingerprint(category, rule.id, file, i + 1),
+          id: fingerprint(key, copy),
           category,
           rule: rule.id,
           title: rule.title,

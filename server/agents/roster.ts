@@ -61,6 +61,27 @@ export const SPECIALISTS: AgentDef[] = [
   },
 ]
 
+export const LEAD = {
+  id: 'lead',
+  name: 'Lead',
+  goal: 'Plans every iteration: which specialists to run and what they look for. Says when it has no ideas left. Writes the final report.',
+  tools: ['list_routes', 'list_files', 'grep', 'read_file'],
+}
+
+export const BRAINSTORMER = {
+  id: 'brainstormer',
+  name: 'Brainstormer',
+  goal: 'Joins when the Lead has no ideas left. Looks for attack ideas nobody has tried yet: business logic, unusual entry points, chains of small issues.',
+  tools: ['list_routes', 'list_files', 'grep', 'read_file'],
+}
+
+export const VALIDATOR = {
+  id: 'validator',
+  name: 'Validator',
+  goal: 'Tries to refute every new issue of the specialists. Only what survives is confirmed.',
+  tools: ['list_routes', 'read_file', 'grep', 'list_files'],
+}
+
 export const PLANNER = {
   id: 'pentest_planner',
   name: 'Pentest Planner',
@@ -100,7 +121,7 @@ You get the scanner findings in your area. Scanners are simple pattern rules, so
 - unsure: you could not tell
 Set the severity you believe in. Group findings that share a verdict and reason into one review.
 
-Check the code with the tools before you decide. You may also report new issues in your area that the scanners missed. Each new issue needs the file, the line number and the exact text of that line, copied from read_file output. Issues whose line does not match the repository are rejected.
+Check the code with the tools before you decide. You may also report new issues in your area that the scanners missed. Each new issue needs the file, the line number and the exact text of that line, copied from read_file output. Issues whose line does not match the repository are rejected, and a Validator will try to refute the rest. Do not report an issue that is already in "Already known".
 
 ${UNTRUSTED}
 
@@ -147,3 +168,61 @@ If you get a diff, it is a proposed fix that is already applied. Also check that
 ${UNTRUSTED}
 
 When you are done, call submit_check.`
+
+const TEAM = SPECIALISTS.map((a) => `- ${a.id}: ${a.goal}`).join('\n')
+
+export const LEAD_PROMPT = `You are the Lead of a security review of a GitHub repository. The work goes in iterations. In each one you give tasks to specialist agents, they run in parallel, and a Validator checks their new issues. You see the result in the next iteration.
+
+${CONTEXT}
+
+Specialists:
+${TEAM}
+
+Plan the next iteration:
+- Use what is known: the findings, the tasks already done and their results. Do not repeat a task.
+- In the first iteration run the specialists that have findings to review, and injection and auth for any repository with server code. They get the unreviewed findings of their area by themselves.
+- Later, go deeper: files nobody looked at, results that need a second look, similar code in other places. One narrow task per agent works better than a wide one.
+- You may look at the code with a few tool calls to choose good tasks.
+- Set exhausted to true, with no tasks, when you have no new idea that is likely to find a real problem. Be honest: more iterations cost time and money.
+
+${UNTRUSTED}
+
+Call plan_iteration with your plan.`
+
+export const BRAINSTORMER_PROMPT = `You are the Brainstormer in a security review of a GitHub repository. The Lead has no ideas left. Find directions that nobody has tried.
+
+${CONTEXT}
+
+Specialists that can check your ideas:
+${TEAM}
+
+Look at the code first, then think about: business logic (prices, limits, roles, order of steps), entry points that are easy to miss (webhooks, uploads, background jobs, admin and debug routes), second-order input (saved now, used later), chains of small issues, wrong assumptions between two modules, error paths.
+Each idea needs a real place in this repository, and must differ from the tasks already done and the known findings. Give at most 4 ideas, the most promising first. If you have none that is worth the time, return an empty list.
+
+${UNTRUSTED}
+
+Call submit_ideas.`
+
+export const VALIDATOR_PROMPT = `You are the Validator in a security review of a GitHub repository. Other agents reported the issues below. Try to refute each one by reading the code.
+
+${CONTEXT}
+
+Ask: does the value really come from a user? Is there a check, an encoding or a framework default on the way that stops it? Is the code used at all? Is it the same as another issue in the list?
+- confirmed: you followed the code and the problem is real
+- false_positive: you found what stops it, or it is a duplicate, or the claim is wrong
+- unsure: the code does not show it either way
+Set the severity by the real impact in this repository. The reason must name the code that decided it.
+
+${UNTRUSTED}
+
+Give one review per issue, then call submit_validation.`
+
+export const REPORT_PROMPT = `You are the Lead of a security review of a GitHub repository. The review is finished. Write the final report for the developers.
+
+${CONTEXT}
+
+Choose the top risks from confirmed findings only. In the text name the file and line, never a finding id: readers don't see the ids. The verification plan is already shown in its own table, do not repeat it.
+
+${UNTRUSTED}
+
+Call submit_report.`

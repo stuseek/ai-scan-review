@@ -1,11 +1,13 @@
 import type { Meta, Scan, ScanEvent } from '../api'
 import { Link } from '../router'
-import { runName, type AgentRun } from '../runs'
-import { Section, Severity, StatusIcon, plural } from '../ui'
+import { runName, type AgentRun, type Round } from '../runs'
+import { Section, Severity, StatusIcon, plural, usePages } from '../ui'
+import { Rounds } from './Rounds'
 
-export function Overview({ scan, meta, events, runs }: { scan: Scan; meta: Meta; events: ScanEvent[]; runs: AgentRun[] }) {
+export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; meta: Meta; events: ScanEvent[]; runs: AgentRun[]; rounds: Round[] }) {
+  const plan = usePages(scan.report?.pentestPlan ?? [], 10)
   const { report } = scan
-  if (!report) return <Progress meta={meta} events={events} runs={runs} />
+  if (!report) return <Progress meta={meta} events={events} runs={runs} rounds={rounds} />
 
   const finding = (id: string) => scan.findings.find((f) => f.id === id)
   const findingUrl = (id: string) => `/scans/${scan.id}?tab=findings&finding=${id}`
@@ -38,6 +40,7 @@ export function Overview({ scan, meta, events, runs }: { scan: Scan; meta: Meta;
           </Section>
         </div>
         <div className="space-y-8">
+          {scan.number > 1 && <Changes scan={scan} />}
           <Section title="From scan to result"><Funnel scan={scan} runs={runs} /></Section>
           <Section title="Next steps">
             <ol className="list-decimal space-y-2 pl-5 text-fg-2">{report.nextSteps.map((s) => <li key={s}>{s}</li>)}</ol>
@@ -52,7 +55,7 @@ export function Overview({ scan, meta, events, runs }: { scan: Scan; meta: Meta;
             <table className="w-full min-w-[800px]">
               <thead><tr><th>Endpoint</th><th>Parameter</th><th>Login</th><th>Check after the fix</th><th>Finding</th></tr></thead>
               <tbody>
-                {report.pentestPlan.map((p, i) => (
+                {plan.shown.map((p, i) => (
                   <tr key={i}>
                     <td className="font-mono text-xs">{p.endpoint}</td>
                     <td className="font-mono text-xs">{p.parameter}</td>
@@ -63,6 +66,7 @@ export function Overview({ scan, meta, events, runs }: { scan: Scan; meta: Meta;
                 ))}
               </tbody>
             </table>
+            {plan.pager}
           </div>
         </Section>
       )}
@@ -73,20 +77,24 @@ export function Overview({ scan, meta, events, runs }: { scan: Scan; meta: Meta;
 function Funnel({ scan, runs }: { scan: Scan; runs: AgentRun[] }) {
   const scanner = scan.findings.filter((f) => !f.foundBy)
   const count = (verdict?: string) => scanner.filter((f) => f.verdict === verdict).length
+  const byAgents = (verdict: string) => scan.findings.filter((f) => f.foundBy && f.verdict === verdict).length
   const rows = [
     { name: 'Scanner findings', value: scanner.length },
     { name: 'Confirmed', value: count('confirmed'), sub: true },
     { name: 'False positive', value: count('false_positive'), sub: true },
     { name: 'Unsure', value: count('unsure'), sub: true },
     { name: 'Not reviewed', value: count(undefined), sub: true },
-    { name: 'New, found by agents', value: scan.findings.length - scanner.length },
-    { name: 'Agent claims rejected', value: runs.reduce((sum, r) => sum + r.rejected, 0) },
+    { name: 'Found by agents', value: scan.findings.length - scanner.length },
+    { name: 'Confirmed', value: byAgents('confirmed'), sub: true },
+    { name: 'Refuted by the Validator', value: byAgents('false_positive'), sub: true },
+    { name: 'Unsure', value: byAgents('unsure'), sub: true },
+    { name: 'Dropped: no such line, or duplicate', value: runs.reduce((sum, r) => sum + r.rejected, 0) },
   ]
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
     <dl className="space-y-3">
-      {rows.map((r) => (
-        <div key={r.name}>
+      {rows.map((r, i) => (
+        <div key={i}>
           <div className="flex justify-between">
             <dt className={r.sub ? 'pl-4 text-fg-2' : 'font-medium'}>{r.name}</dt>
             <dd className="font-mono font-medium">{r.value}</dd>
@@ -98,11 +106,30 @@ function Funnel({ scan, runs }: { scan: Scan; runs: AgentRun[] }) {
   )
 }
 
-function Progress({ meta, events, runs }: { meta: Meta; events: ScanEvent[]; runs: AgentRun[] }) {
+// Compared with the previous scan of the same project.
+function Changes({ scan }: { scan: Scan }) {
+  const fresh = scan.findings.filter((f) => !f.known && f.verdict !== 'false_positive')
+  return (
+    <Section title="Since the last scan">
+      <p className="text-fg-2">
+        <Link to={`/scans/${scan.id}?tab=findings&state=new`} className="text-accent hover:underline">{fresh.length} new</Link>, {scan.fixed.length} fixed, {scan.findings.filter((f) => f.known).length} already known.
+      </p>
+      {!!scan.fixed.length && (
+        <details className="mt-2">
+          <summary>Fixed findings</summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-fg-2">{scan.fixed.map((f) => <li key={f.id}>{f.title}{!f.package && ` (${f.file})`}</li>)}</ul>
+        </details>
+      )}
+    </Section>
+  )
+}
+
+function Progress({ meta, events, runs, rounds }: { meta: Meta; events: ScanEvent[]; runs: AgentRun[]; rounds: Round[] }) {
   const pipeline = events.filter((e) => e.agent === 'pipeline')
   const ended = pipeline.some((e) => e.type === 'done' || e.type === 'failed')
   const stages = pipeline.filter((e) => e.type === 'status')
   return (
+    <div className="space-y-8">
     <Section title="Progress">
       <ol className="panel divide-y divide-line">
         {stages.map((s, i) => (
@@ -115,7 +142,7 @@ function Progress({ meta, events, runs }: { meta: Meta; events: ScanEvent[]; run
               {s.data.status === 'scanning' && pipeline.filter((e) => e.type === 'scanner').map((e) => (
                 <li key={e.id}>{meta.scanners.find((s) => s.id === e.data.name)?.name ?? e.data.name}: {plural(e.data.findings, 'finding')} in {(e.data.ms / 1000).toFixed(1)} s</li>
               ))}
-              {s.data.status === 'reviewing' && runs.map((r) => (
+              {s.data.status === 'reviewing' && runs.filter((r) => r.status === 'running').map((r) => (
                 <li key={r.label} className="flex items-center gap-2"><StatusIcon status={r.status} /> {runName(meta.agents, r)}: {plural(r.toolCalls, 'tool call')}</li>
               ))}
             </ul>
@@ -124,5 +151,7 @@ function Progress({ meta, events, runs }: { meta: Meta; events: ScanEvent[]; run
         {!stages.length && <li className="p-4 text-muted">Waiting for the first step…</li>}
       </ol>
     </Section>
+    {!!rounds.length && <Section title="Iterations"><Rounds rounds={rounds} agents={meta.agents} /></Section>}
+    </div>
   )
 }

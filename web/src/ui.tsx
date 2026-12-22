@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Link } from './router'
 
 const SEVERITY: Record<string, { bars: number; color: string }> = {
   critical: { bars: 4, color: 'bg-critical-bg text-critical-fg' },
@@ -57,8 +58,39 @@ export const ErrorText = ({ children }: { children: ReactNode }) => (
   <p role="alert" className="border-l-2 border-failed-fg bg-failed-bg px-3 py-2 text-failed-fg">{children}</p>
 )
 
+export const Crumbs = ({ items }: { items: { name: string; to?: string }[] }) => (
+  <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap gap-2 text-[13px] text-muted">
+    {items.map((c, i) => (
+      <span key={i} className="flex gap-2">
+        {i > 0 && <span aria-hidden>/</span>}
+        {c.to ? <Link to={c.to} className="hover:text-fg hover:underline">{c.name}</Link> : c.name}
+      </span>
+    ))}
+  </nav>
+)
+
+// Splits a list into pages. "start" is the index of the item that must be visible first.
+export function usePages<T>(items: T[], size: number, start = 0) {
+  const [page, setPage] = useState(Math.floor(Math.max(0, start) / size))
+  const pages = Math.max(1, Math.ceil(items.length / size))
+  const current = Math.min(page, pages - 1)
+  const from = current * size
+  const pager = pages > 1 && (
+    <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-[13px] text-muted">
+      <span>{from + 1}–{Math.min(from + size, items.length)} of {items.length}</span>
+      <span className="flex items-center gap-2">
+        <button className="btn disabled:opacity-40" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
+        <span>Page {current + 1} of {pages}</span>
+        <button className="btn disabled:opacity-40" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>Next</button>
+      </span>
+    </div>
+  )
+  return { shown: items.slice(from, from + size), pager, setPage }
+}
+
 export const isRunning = (status: string) => status !== 'done' && status !== 'failed'
 export const repoName = (url: string) => url.replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, '')
+export const projectUrl = (repoUrl: string) => '/projects/' + repoName(repoUrl)
 export const money = (usd: number) => '$' + usd.toFixed(usd < 0.1 ? 3 : 2)
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 

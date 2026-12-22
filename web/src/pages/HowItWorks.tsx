@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Meta } from '../api'
 import { useApi } from '../hooks'
+import { Link } from '../router'
 import { ErrorText, Section, Severity } from '../ui'
 import { Pipeline } from './Pipeline'
 
@@ -17,15 +18,12 @@ export function HowItWorks({ theme }: { theme: string }) {
         <h1 className="mb-2 text-2xl font-semibold">How it works</h1>
         <p className="max-w-[80ch] text-fg-2">
           This is a white-box review: it reads the source code and never attacks a running app. Fast rule scanners find candidates.
-          Then a lead agent runs specialists that check each candidate in the code and look for what the rules missed.
+          Then agents work in iterations: they check each candidate in the code, look for what the rules missed, and try to refute what they found. See the <Link to="/agents" className="text-accent hover:underline">list of agents</Link>.
         </p>
       </div>
       <Section title="Pipeline"><Pipeline meta={meta} /></Section>
-      <Section title="One agent run"><Diagram code={AGENT_RUN} theme={theme} /></Section>
-      <Section title="Agents">
-        <Table head={['Agent', 'What it does', 'OWASP Top 10', 'Tools', 'Model']}
-          rows={meta.agents.map((a) => [<b className="font-semibold">{a.name}</b>, a.goal, a.owasp || '—', <Code>{a.tools.join(', ')}</Code>, <Code>{a.model}</Code>])} />
-      </Section>
+      <Section title="One iteration"><Diagram code={ITERATION} theme={theme} /></Section>
+      <Section title="Context management"><Table head={['Rule', 'What it means']} rows={meta.context.map((c) => [<b className="font-semibold">{c.name}</b>, c.detail])} /></Section>
       <Section title="Guardrails"><Table head={['Guardrail', 'What it means']} rows={meta.guardrails.map((g) => [<b className="font-semibold">{g.name}</b>, g.detail])} /></Section>
       <Section title="Agent tools"><Table head={['Tool', 'What it does']} rows={meta.tools.map((t) => [<Code>{t.name}</Code>, t.description])} /></Section>
       <Section title="Scanners"><Table head={['Scanner', 'How it works']} rows={meta.scanners.map((s) => [<b className="font-semibold">{s.name}</b>, s.how])} /></Section>
@@ -48,19 +46,22 @@ const Table = ({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) =>
   </div>
 )
 
-const AGENT_RUN = `sequenceDiagram
-  participant L as Lead
-  participant A as Specialist
+const ITERATION = `sequenceDiagram
+  participant L as Lead or Brainstormer
+  participant M as Shared memory
+  participant S as Specialists
   participant T as Read-only tools
-  participant V as Evidence check
-  L->>A: task and scanner findings
-  loop until it submits results
-    A->>T: read_file, grep, list_routes
-    T-->>A: code with secrets masked
+  participant V as Validator
+  M->>L: findings, verdicts, finished tasks
+  L->>S: up to 5 tasks, all at once
+  loop until each one submits results
+    S->>T: read_file, grep, list_routes
+    T-->>S: code with secrets masked
   end
-  A->>V: verdicts and new issues
-  V-->>V: drop issues whose line is not in the repo
-  V->>L: summary and confirmed findings`
+  S->>V: new issues whose line really exists
+  V->>T: reads the code again
+  V->>M: confirmed, refuted or unsure
+  M->>L: next iteration`
 
 function Diagram({ code, theme }: { code: string; theme: string }) {
   const [svg, setSvg] = useState('')

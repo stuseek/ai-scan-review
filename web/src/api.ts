@@ -1,7 +1,18 @@
-import type { Finding, Report, Severity } from '../../server/types'
-export type { Finding, Report, Severity }
+import type { Finding, Report, ScanSettings, ScanStats, Severity } from '../../server/types'
+export type { Finding, Report, ScanSettings, Severity }
 
-export type ScanSummary = { id: string; repoUrl: string; status: string; risk: string | null; createdAt: string }
+export type ScanSummary = {
+  id: string
+  repoUrl: string
+  number: number
+  status: string
+  risk: string | null
+  settings: ScanSettings
+  stats: ScanStats | null
+  cost: number | null
+  createdAt: string
+  finishedAt: string | null
+}
 
 export type Scan = {
   id: string
@@ -10,6 +21,9 @@ export type Scan = {
   error: string | null
   findings: Finding[]
   report: Report | null
+  settings: ScanSettings
+  fixed: Finding[]
+  number: number
   createdAt: string
   finishedAt: string | null
 }
@@ -29,16 +43,18 @@ export type Run = {
   finished_at: string | null
 }
 
-export type AgentInfo = { id: string; role: 'lead' | 'specialist' | 'planner' | 'action'; name: string; model: string; goal: string; owasp: string; tools: string[] }
+export type AgentInfo = { id: string; role: 'lead' | 'brainstormer' | 'specialist' | 'validator' | 'planner' | 'action'; name: string; model: string; goal: string; owasp: string; tools: string[]; prompt: string }
 
 export type Meta = {
   agentsEnabled: boolean
   canOpenPr: boolean
   models: { lead: string; agents: string }
   agents: AgentInfo[]
+  agentStats: { agent: string; runs: number; failed: number; cost: number; seconds: number }[]
   scanners: { id: string; name: string; how: string }[]
   tools: { name: string; description: string }[]
   rules: { scanner: string; id: string; title: string; severity: Severity; fix: string; pattern: string }[]
+  context: { name: string; detail: string }[]
   guardrails: { name: string; detail: string }[]
 }
 
@@ -49,8 +65,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export const startScan = (repoUrl: string) =>
-  api<{ id: string }>('/scans', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repoUrl }) })
+const post = <T>(path: string, body: unknown = {}) =>
+  api<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
-export const findingAction = (scanId: string, findingId: string, action: 'revalidate' | 'fix' | 'pr') =>
-  api(`/scans/${scanId}/findings/${findingId}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+export const startScan = (repoUrl: string, settings: ScanSettings) => post<{ id: string }>('/scans', { repoUrl, ...settings })
+export const stopScan = (id: string) => post(`/scans/${id}/stop`)
+
+export const findingAction = (scanId: string, findingId: string, action: 'revalidate' | 'fix' | 'pr' | 'mark', body = {}) =>
+  post(`/scans/${scanId}/findings/${findingId}/${action}`, body)

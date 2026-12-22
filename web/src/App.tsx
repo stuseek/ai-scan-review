@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { AgentsPage } from './pages/AgentsPage'
 import { Home } from './pages/Home'
 import { HowItWorks } from './pages/HowItWorks'
+import { ProjectPage } from './pages/Project'
 import { ScanPage } from './pages/Scan'
 import { Link, useUrl } from './router'
 
 export function App() {
   const url = useUrl()
   const [theme, setTheme] = useState(document.documentElement.dataset.theme!)
+  const project = url.pathname.match(/^\/projects\/([\w.-]+\/[\w.-]+)/)?.[1]
   const scanId = url.pathname.match(/^\/scans\/([\w-]+)/)?.[1]
 
   function toggleTheme() {
@@ -25,13 +28,14 @@ export function App() {
             </svg>
             <span className="max-sm:sr-only">AI Scan Review</span>
           </Link>
-          <Link to="/" className="text-fg-2 hover:text-fg">Scans</Link>
+          <Link to="/" className="text-fg-2 hover:text-fg">Projects</Link>
+          <Link to="/agents" className="text-fg-2 hover:text-fg">Agents</Link>
           <Link to="/how" className="text-fg-2 hover:text-fg">How it works</Link>
           <button className="btn ml-auto" onClick={toggleTheme}>{theme === 'dark' ? 'Light' : 'Dark'} theme</button>
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-16 lg:px-8">
-        {scanId ? <ScanPage key={scanId} id={scanId} url={url} /> : url.pathname === '/how' ? <HowItWorks theme={theme} /> : <Home />}
+        {scanId ? <ScanPage key={scanId} id={scanId} url={url} /> : project ? <ProjectPage key={project} name={project} /> : url.pathname === '/agents' ? <AgentsPage /> : url.pathname === '/how' ? <HowItWorks theme={theme} /> : <Home />}
       </main>
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-5 text-xs text-muted lg:px-8">

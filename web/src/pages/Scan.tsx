@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import type { Meta, Scan } from '../api'
+import { stopScan, type Meta, type Scan } from '../api'
 import { useApi, useEvents, useNow } from '../hooks'
 import { Link } from '../router'
-import { agentRuns, type AgentRun } from '../runs'
-import { ErrorText, Severity, Status, clock, isRunning, money, repoName } from '../ui'
+import { agentRuns, scanRounds, type AgentRun } from '../runs'
+import { Crumbs, ErrorText, Severity, Status, clock, isRunning, money, projectUrl, repoName } from '../ui'
 import { Agents } from './Agents'
 import { Findings } from './Findings'
 import { Overview } from './Overview'
@@ -22,6 +22,7 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
   const [changes, setChanges] = useState(0) // actions on findings
   const { data: scan, error } = useApi<Scan>('/scans/' + id, stage + changes)
   const { data: meta } = useApi<Meta>('/meta')
+  const [stopping, setStopping] = useState(false)
   const now = useNow(!!scan && isRunning(scan.status))
 
   if (error) return <ErrorText>{error}</ErrorText>
@@ -30,6 +31,7 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
   const runs = agentRuns(events)
   const isAction = (r: AgentRun) => meta.agents.find((a) => a.id === r.agent)?.role === 'action'
   const reviewRuns = runs.filter((r) => !isAction(r))
+  const rounds = scanRounds(events)
   const tab = url.searchParams.get('tab') ?? 'overview'
   const tabs = [
     { id: 'overview', name: 'Overview' },
@@ -40,11 +42,18 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
 
   return (
     <div>
+      <Crumbs items={[{ name: 'Projects', to: '/' }, { name: repoName(scan.repoUrl), to: projectUrl(scan.repoUrl) }, { name: 'Scan #' + scan.number }]} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pb-3">
-        <h1 className="text-2xl font-semibold break-all">{repoName(scan.repoUrl)}</h1>
+        <h1 className="text-2xl font-semibold">Scan #{scan.number}</h1>
         <Status value={scan.status} />
+        {scan.status === 'reviewing' && (
+          <button className="btn disabled:opacity-50" disabled={stopping} onClick={() => { setStopping(true); stopScan(id) }}>
+            {stopping ? 'Finishing after this iteration…' : 'Finish early'}
+          </button>
+        )}
         <div className="flex gap-4 md:ml-auto">
           <Stat label="Risk">{scan.report ? <Severity value={scan.report.risk} /> : '—'}</Stat>
+          <Stat label="Iterations">{rounds.length || '—'}</Stat>
           <Stat label="Agent cost">{runs.length ? money(runs.reduce((sum, r) => sum + r.cost, 0)) : '—'}</Stat>
           <Stat label="Time">{clock(end - Date.parse(scan.createdAt))}</Stat>
         </div>
@@ -58,9 +67,9 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
         ))}
       </nav>
       {scan.error && <div className="mb-6"><ErrorText>Scan failed: {scan.error}</ErrorText></div>}
-      {tab === 'overview' && <Overview scan={scan} meta={meta} events={events} runs={reviewRuns} />}
-      {tab === 'findings' && <Findings scan={scan} meta={meta} actionRuns={runs.filter(isAction)} onChange={() => setChanges((n) => n + 1)} openId={url.searchParams.get('finding')} />}
-      {tab === 'agents' && <Agents meta={meta} runs={reviewRuns} now={now} scanning={isRunning(scan.status)} />}
+      {tab === 'overview' && <Overview scan={scan} meta={meta} events={events} runs={reviewRuns} rounds={rounds} />}
+      {tab === 'findings' && <Findings scan={scan} meta={meta} actionRuns={runs.filter(isAction)} onChange={() => setChanges((n) => n + 1)} openId={url.searchParams.get('finding')} state={url.searchParams.get('state') ?? ''} />}
+      {tab === 'agents' && <Agents meta={meta} runs={reviewRuns} rounds={rounds} now={now} scanning={isRunning(scan.status)} />}
     </div>
   )
 }

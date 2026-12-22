@@ -3,12 +3,14 @@ import Fastify from 'fastify'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { createScan, getEvents, getRunLog, getScan, listRuns, listScans, type ScanEvent } from './db.js'
+import { createScan, getEvents, getRunLog, getScan, isScanning, listRuns, listScans, updateScan, type Scan, type ScanEvent } from './db.js'
 import { bus } from './events.js'
 import { createFix, openPullRequest, revalidate } from './fix.js'
 import { GITHUB_URL } from './github.js'
 import { meta } from './meta.js'
-import { runScan } from './scan.js'
+import { rank } from './report.js'
+import { runScan, statsOf, stopScan } from './scan.js'
+import type { Finding } from './types.js'
 
 const app = Fastify({ logger: true })
 
@@ -18,14 +20,19 @@ app.addHook('onRequest', async (req, reply) => {
 })
 
 const NewScan = z.object({
-  repoUrl: z.string().trim().regex(GITHUB_URL, 'Use a public GitHub repo URL, like https://github.com/owner/repo'),
+  repoUrl: z.string().trim().regex(GITHUB_URL, 'Use a public GitHub repo URL, like https://github.com/owner/repo')
+    .transform((url) => url.replace(/(\.git)?\/?$/, '')),
+  rounds: z.int().min(1).max(10).default(3),
+  brainstormRounds: z.int().min(0).max(10).default(5),
 })
 
 app.post('/api/scans', async (req, reply) => {
   const body = NewScan.safeParse(req.body)
   if (!body.success) return reply.code(400).send({ error: body.error.issues[0].message })
-  const id = createScan(body.data.repoUrl)
-  runScan(id, body.data.repoUrl) // runs in the background, progress goes to /events
+  const { repoUrl, ...settings } = body.data
+  if (isScanning(repoUrl)) return reply.code(409).send({ error: 'A scan of this repository is already running' })
+  const id = createScan(repoUrl, settings)
+  runScan(id, repoUrl, settings) // runs in the background, progress goes to /events
   return reply.code(201).send({ id })
 })
 
@@ -38,8 +45,23 @@ app.get<{ Params: { id: string } }>('/api/scans/:id', async (req, reply) => {
   return getScan(req.params.id) ?? reply.code(404).send({ error: 'Scan not found' })
 })
 
+app.post<{ Params: { id: string } }>('/api/scans/:id/stop', async (req) => {
+  stopScan(req.params.id)
+  return { ok: true }
+})
+
+// The user's own verdict. It stays in later scans, and agents do not change it.
+const Mark = z.strictObject({ verdict: z.enum(['confirmed', 'false_positive']), reason: z.string().max(500).default('') })
+
+async function mark(scan: Scan, finding: Finding, body: unknown) {
+  const { verdict, reason } = Mark.parse(body)
+  const findings = scan.findings.map((f) => (f.id === finding.id ? { ...f, verdict, reason: reason || f.reason, reviewedBy: 'user' } : f))
+  const report = scan.report && { ...scan.report, risk: rank(findings)[0]?.severity ?? ('none' as const) }
+  updateScan(scan.id, { findings, report: report ?? undefined, stats: statsOf(findings, scan.fixed) })
+}
+
 // Actions on one finding. The answer comes when the work is done, the agent's steps go to /events meanwhile.
-const actions = { revalidate, fix: createFix, pr: openPullRequest }
+const actions = { revalidate, fix: createFix, pr: openPullRequest, mark }
 
 app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/scans/:id/findings/:findingId/:action', async (req, reply) => {
   const scan = getScan(req.params.id)
@@ -48,7 +70,7 @@ app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/sc
   if (!scan || !finding || !action) return reply.code(404).send({ error: 'Not found' })
   if (scan.status !== 'done') return reply.code(409).send({ error: 'Wait until the scan is done' })
   try {
-    await action(scan, finding)
+    await action(scan, finding, req.body)
     return { ok: true }
   } catch (err) {
     return reply.code(502).send({ error: (err as Error).message })

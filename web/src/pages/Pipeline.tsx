@@ -43,8 +43,8 @@ export function Pipeline({ meta }: { meta: Meta }) {
 
   return (
     <div className="panel overflow-x-auto p-4">
-      <svg viewBox={`0 0 1200 ${bottom + 12}`} className="w-full min-w-[960px]" role="img"
-        aria-label="Download, then all scanners in parallel, then the lead agent runs all specialists in parallel, checks their evidence, runs the planner and writes the report.">
+      <svg viewBox={`0 0 1340 ${bottom + 50}`} className="w-full min-w-[1080px]" role="img"
+        aria-label="Download, then all scanners in parallel, then iterations: the lead runs all specialists in parallel and the validator checks the result. The brainstormer adds iterations when the lead has no ideas. At the end come the plan and the report.">
         <defs>
           <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" className="fill-line-strong" /></marker>
         </defs>
@@ -52,9 +52,10 @@ export function Pipeline({ meta }: { meta: Meta }) {
           [70, '1. Download'],
           [285, `2. ${meta.scanners.length} scanners at once`],
           [560, `3. ${specialists.length} agents at once`],
-          [780, '4. Verify'],
-          [955, '5. Plan'],
-          [1125, '6. Report'],
+          [780, '4. Validate'],
+          [955, '5. New ideas'],
+          [1120, '6. Plan'],
+          [1270, '7. Report'],
         ].map(([x, label]) => <text key={label} x={x} y="14" textAnchor="middle" className="fill-muted text-xs">{label}</text>)}
 
         {meta.scanners.map((s, i) => {
@@ -76,21 +77,28 @@ export function Pipeline({ meta }: { meta: Meta }) {
           )
         })}
         <Flow d={`M780 ${TOP} V84`} from={0.64} to={0.69} />
-        <Flow d={`M930 84 V${middle - 30}`} from={0.73} to={0.79} />
-        <Flow d={`M980 ${middle - 30} V84`} from={0.84} to={0.9} />
-        <Flow d={`M1125 84 V${middle - 30}`} from={0.93} to={0.99} />
+        <Flow d={`M930 84 V${middle - 30}`} from={0.7} to={0.74} />
+        <Flow d={`M980 ${middle - 30} V84`} from={0.77} to={0.81} />
+        <Flow d={`M1095 84 V${middle - 30}`} from={0.83} to={0.87} />
+        <Flow d={`M1145 ${middle - 30} V84`} from={0.89} to={0.93} />
+        <Flow d={`M1270 84 V${middle - 30}`} from={0.94} to={0.99} />
+
+        {/* the part that repeats */}
+        <path d={`M455 ${bottom + 12} v8 H1025 v-8`} fill="none" strokeWidth="1.5" className="stroke-accent" />
+        <text x="740" y={bottom + 40} textAnchor="middle" className="fill-fg-2 text-xs">Repeats: the iterations you set, then extra ones with the Brainstormer while it has ideas</text>
 
         <Node x={10} y={middle - 30} w={120} h={60} title="GitHub repo" note="read, never run" />
         {meta.scanners.map((s, i) => (
           <Node key={s.id} x={200} y={lane(i, meta.scanners.length)} w={170} title={s.name} note={rules(s.id) ? rules(s.id) + ' rules' : 'OSV.dev advisories'} />
         ))}
-        <Node main x={440} y={30} w={750} h={54} title="Lead agent" note="gives tasks, reads verdicts, can run an agent again, writes the report" />
+        <Node main x={440} y={30} w={890} h={54} title="Lead agent" note="plans each iteration from what is known, says when it has no ideas left, writes the report" />
         {specialists.map((a, i) => (
           <Node key={a.id} x={475} y={lane(i, specialists.length)} w={170} title={a.name} note={'OWASP ' + (a.owasp.match(/A\d\d/g) ?? []).join(', ')} />
         ))}
-        <Node x={720} y={TOP} w={120} h={bottom - TOP} title="Evidence check" note="is the line real?" />
-        <Node x={885} y={middle - 30} w={140} h={60} title={planner.name} note="where to test" />
-        <Node main x={1065} y={middle - 30} w={120} h={60} title="Report" note="top 3, next steps" />
+        <Node x={720} y={TOP} w={120} h={bottom - TOP} title="Validator" note="tries to refute" />
+        <Node x={885} y={middle - 30} w={140} h={60} title="Brainstormer" note="if the lead is stuck" />
+        <Node x={1055} y={middle - 30} w={130} h={60} title={planner.name} note="where to test" />
+        <Node main x={1210} y={middle - 30} w={120} h={60} title="Report" note="top 3, next steps" />
       </svg>
     </div>
   )

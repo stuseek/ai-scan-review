@@ -3,7 +3,9 @@ import type { ScanEvent } from '../api'
 import type { AgentRun } from '../runs'
 import { Empty, Severity, StatusIcon, clock, money, plural } from '../ui'
 
-export function Feed({ run, name }: { run: AgentRun; name: string }) {
+type Props = { run: AgentRun; name: string; siblings?: AgentRun[]; onSelect?: (label: string) => void }
+
+export function Feed({ run, name, siblings = [], onSelect }: Props) {
   const box = useRef<HTMLOListElement>(null)
   const follow = useRef(run.status === 'running') // stop following when the user scrolls up
   const events = run.events.filter((e) => e.type !== 'usage') // tokens are in the header
@@ -18,10 +20,15 @@ export function Feed({ run, name }: { run: AgentRun; name: string }) {
         <div className="flex items-center gap-2">
           <StatusIcon status={run.status} />
           <h2 className="text-[15px] font-semibold">{name}</h2>
+          {siblings.length > 1 && (
+            <select aria-label="Run" className="field" value={run.label} onChange={(e) => onSelect!(e.target.value)}>
+              {siblings.map((r, i) => <option key={r.label} value={r.label}>Run {i + 1} of {siblings.length}</option>)}
+            </select>
+          )}
           {run.runId && <a className="btn ml-auto" href={`/api/runs/${run.runId}/log`}>Download log (JSON)</a>}
         </div>
         <p className="font-mono text-xs text-muted">
-          {run.model}{run.fallback && ` → ${run.fallback}`} · {run.inputTokens.toLocaleString('en')} in / {run.outputTokens.toLocaleString('en')} out · {money(run.cost)}
+          {run.model}{run.fallback && ` → ${run.fallback}`} · {run.inputTokens.toLocaleString('en')} in / {run.outputTokens.toLocaleString('en')} out · context {Math.round(run.context / 1000)}K · {money(run.cost)}
         </p>
       </header>
       <ol ref={box} className="overflow-y-auto py-2 text-[13px]"
@@ -67,6 +74,10 @@ function Item({ e }: { e: ScanEvent }) {
       return <p><b className="font-semibold">Verdicts:</b> {d.confirmed} confirmed, {d.false_positive} false positive, {d.unsure} unsure, {d.newFindings} new</p>
     case 'rejected':
       return <p className="text-muted"><b className="font-semibold">Claim rejected:</b> {d.title} ({d.file}:{d.line}). {d.why}.</p>
+    case 'validated':
+      return <p><b className="font-semibold">{{ confirmed: 'Confirmed', false_positive: 'Refuted', unsure: 'Unsure' }[d.verdict as string]}:</b> {d.title}. <span className="text-fg-2">{d.reason}</span></p>
+    case 'context_cleared':
+      return <p className="text-muted">Context cleaned: {plural(d.results, 'old tool result')} dropped, {Math.round(d.tokens / 1000)}K tokens.</p>
     case 'fallback':
       return <p>{d.from} declined, {d.to} continues.</p>
     case 'finished':

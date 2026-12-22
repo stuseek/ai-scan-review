@@ -12,6 +12,7 @@ export type AgentRun = {
   finishedAt?: string
   inputTokens: number
   outputTokens: number
+  context: number // size of the last request
   cost: number
   toolCalls: number
   newFindings: number
@@ -24,7 +25,7 @@ export type AgentRun = {
 
 // "Dependencies", or "Dependencies #2" for a re-run
 export const runName = (agents: AgentInfo[], run: AgentRun) =>
-  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.match(/#\d+/)?.[0]].filter(Boolean).join(' ')
+  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.match(/#\d+|report/)?.[0]].filter(Boolean).join(' ')
 
 export function agentRuns(events: ScanEvent[]): AgentRun[] {
   const runs = new Map<string, AgentRun>()
@@ -32,13 +33,13 @@ export function agentRuns(events: ScanEvent[]): AgentRun[] {
     if (e.agent === 'pipeline') continue
     let run = runs.get(e.agent)
     if (!run || e.type === 'started') {
-      run = { label: e.agent, agent: e.agent.split(' ')[0], status: 'running', startedAt: e.at, inputTokens: 0, outputTokens: 0, cost: 0, toolCalls: 0, newFindings: 0, rejected: 0, events: [] }
+      run = { label: e.agent, agent: e.agent.split(' ')[0], status: 'running', startedAt: e.at, inputTokens: 0, outputTokens: 0, context: 0, cost: 0, toolCalls: 0, newFindings: 0, rejected: 0, events: [] }
       runs.set(e.agent, run)
     }
     run.events.push(e)
     const d = e.data
     if (e.type === 'started') Object.assign(run, { runId: d.runId, agent: d.agent, model: d.model, task: d.task, startedAt: e.at })
-    if (e.type === 'usage') Object.assign(run, { inputTokens: d.inputTokens, outputTokens: d.outputTokens, cost: d.cost })
+    if (e.type === 'usage') Object.assign(run, { inputTokens: d.inputTokens, outputTokens: d.outputTokens, context: d.context, cost: d.cost })
     if (e.type === 'tool_call') run.toolCalls++
     if (e.type === 'new_finding') run.newFindings++
     if (e.type === 'rejected') run.rejected++
@@ -48,4 +49,20 @@ export function agentRuns(events: ScanEvent[]): AgentRun[] {
     if (e.type === 'failed') Object.assign(run, { status: 'failed', error: d.message, finishedAt: e.at })
   }
   return [...runs.values()]
+}
+
+export type Round = {
+  round: number
+  kind: 'lead' | 'brainstormer'
+  reason: string
+  at: string
+  tasks: { agent: string; task: string }[]
+  result?: { confirmed: number; refuted: number; unsure: number }
+}
+
+export function scanRounds(events: ScanEvent[]): Round[] {
+  const done = events.filter((e) => e.type === 'round_done')
+  return events
+    .filter((e) => e.type === 'round')
+    .map((e) => ({ ...(e.data as Round), at: e.at, result: done.find((d) => d.data.round === e.data.round)?.data as Round['result'] }))
 }

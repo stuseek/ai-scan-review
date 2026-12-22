@@ -13,6 +13,10 @@ export type Tool = {
 
 export const MAX_STEPS = 20
 
+// When a conversation grows over this many tokens, the API drops the oldest tool results (file contents, search hits).
+// The agent keeps its own thoughts and can read a file again. The saved log keeps everything.
+export const CONTEXT_LIMIT = 30_000
+
 function toApiTool(tool: Tool): BetaTool {
   const { $schema, ...schema } = z.toJSONSchema(tool.schema) as Record<string, unknown>
   return { name: tool.name, description: tool.description, input_schema: schema as BetaTool['input_schema'], strict: true }
@@ -34,6 +38,8 @@ export async function runAgent(opts: {
   const { scanId, label, finish } = opts
   const tools = [...opts.tools, finish]
   const apiTools = tools.map(toApiTool)
+  let cleared = 0
+  const hasFallback = !opts.model.startsWith('claude-haiku')
   const messages: BetaMessageParam[] = [{ role: 'user', content: opts.prompt }]
   const runId = startRun(scanId, label, opts.agent, opts.model, opts.system, opts.prompt)
   const usage = { inputTokens: 0, outputTokens: 0, cost: 0 }
@@ -52,14 +58,30 @@ export async function runAgent(opts: {
         thinking: { type: 'adaptive', display: 'summarized' },
         output_config: { effort: 'medium' },
         cache_control: { type: 'ephemeral' },
+        context_management: {
+          edits: [{
+            type: 'clear_tool_uses_20250919',
+            trigger: { type: 'input_tokens', value: CONTEXT_LIMIT },
+            keep: { type: 'tool_uses', value: 4 },
+            clear_at_least: { type: 'input_tokens', value: 5_000 },
+          }],
+        },
         // If Claude declines (security topics can trigger this), another model continues. Haiku has no server-side fallback.
-        ...(opts.model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+        betas: ['context-management-2025-06-27', ...(hasFallback ? ['server-side-fallback-2026-07-01'] : [])],
+        ...(hasFallback && { fallbacks: 'default' as const }),
       })
       messages.push({ role: 'assistant', content: res.content })
-      usage.inputTokens += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0)
+      const context = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0)
+      usage.inputTokens += context
       usage.outputTokens += res.usage.output_tokens
       usage.cost += cost(res.model, res.usage)
-      emit(scanId, label, 'usage', { step, model: res.model, ...usage })
+      emit(scanId, label, 'usage', { step, model: res.model, context, ...usage })
+      for (const e of res.context_management?.applied_edits ?? []) {
+        // the API reports the total on every step, show it only when more was dropped
+        if (e.type !== 'clear_tool_uses_20250919' || e.cleared_tool_uses <= cleared) continue
+        cleared = e.cleared_tool_uses
+        emit(scanId, label, 'context_cleared', { results: e.cleared_tool_uses, tokens: e.cleared_input_tokens })
+      }
 
       for (const block of res.content) {
         if (block.type === 'thinking' && block.thinking) emit(scanId, label, 'thought', { text: block.thinking })

@@ -5,7 +5,7 @@ import { ErrorText, StatusIcon, repoName } from '../ui'
 import { Feed } from './Feed'
 
 const CHECK = { fixed: 'Fixed', present: 'Still present', unsure: 'Not sure' }
-const WORKING = { revalidate: 'Checking the newest code…', fix: 'Writing and checking a fix…', pr: 'Opening the pull request…' }
+const WORKING = { revalidate: 'Checking the newest code…', fix: 'Writing and checking a fix…', pr: 'Opening the pull request…', mark: 'Saving…' }
 
 type Props = { scan: Scan; f: Finding; meta: Meta; runs: AgentRun[]; onChange: () => void }
 
@@ -16,12 +16,16 @@ export function FindingActions({ scan, f, meta, runs, onChange }: Props) {
   const transitive = f.package && !f.package.direct
   const canCheck = meta.agentsEnabled || f.package
 
-  async function run(action: keyof typeof WORKING) {
+  const wrong = f.verdict === 'false_positive'
+  const [marking, setMarking] = useState(false)
+  const [reason, setReason] = useState('')
+
+  async function run(action: keyof typeof WORKING, body = {}) {
     if (action === 'pr' && !confirm(`Open a pull request in ${repoName(scan.repoUrl)}?`)) return
     setBusy(action)
     setError('')
     try {
-      await findingAction(scan.id, f.id, action)
+      await findingAction(scan.id, f.id, action, body)
       onChange()
     } catch (err) {
       setError((err as Error).message)
@@ -34,10 +38,22 @@ export function FindingActions({ scan, f, meta, runs, onChange }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn disabled:opacity-50" disabled={!!busy || !canCheck} onClick={() => run('revalidate')}>Revalidate</button>
         <button className="btn disabled:opacity-50" disabled={!!busy || !meta.agentsEnabled || transitive || !!patch?.prUrl} onClick={() => run('fix')}>{patch ? 'Create a new fix' : 'Create fix'}</button>
+        {wrong
+          ? <button className="btn disabled:opacity-50" disabled={!!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
+          : <button className="btn disabled:opacity-50" disabled={!!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
         {busy && <span className="flex items-center gap-2 text-fg-2"><StatusIcon status="running" />{WORKING[busy]}</span>}
         {!busy && !meta.agentsEnabled && <span className="text-muted">Needs an ANTHROPIC_API_KEY.</span>}
         {!busy && transitive && <span className="text-muted">No automatic fix: this package comes in through another one.</span>}
       </div>
+      {marking && !wrong && (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setMarking(false); run('mark', { verdict: 'false_positive', reason }) }}>
+          <label className="flex min-w-60 flex-1 flex-col gap-1">
+            <span>Why is it not a problem? The agents will see this in the next scan.</span>
+            <input autoFocus maxLength={500} className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" />
+          </label>
+          <button className="btn btn-primary h-8">Mark</button>
+        </form>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       {recheck && <p><b className="font-semibold">{CHECK[recheck.verdict]} in the newest code</b> ({new Date(recheck.at).toLocaleString()}): {recheck.reason}</p>}
       {patch && (
