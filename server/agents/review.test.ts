@@ -52,7 +52,7 @@ it('calls the brainstormer when the lead has no ideas, until it has none either'
 })
 
 it('never changes the verdict of the user', async () => {
-  const mine = { id: 'aaaaaaaaaaaa', category: 'ci', rule: 'r', title: 'T', severity: 'low', file: 'a.js', fix: 'f', verdict: 'false_positive', reviewedBy: 'user', reason: 'test code' } as Finding
+  const mine = { id: 'aaaaaaaaaaaa', category: 'ci', rule: 'r', title: 'T', severity: 'low', file: 'a.js', fix: 'f', verdict: 'false_positive', reviewedBy: 'user', note: 'test code' } as Finding
   answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'supply_chain', task: 'Look', finding_ids: [] }] }]
   answers.supply_chain = [{ ...nothing, reviews: [{ finding_ids: ['aaaaaaaaaaaa'], verdict: 'confirmed', severity: 'high', reason: 'no' }] }]
   answers['lead report'] = [report]

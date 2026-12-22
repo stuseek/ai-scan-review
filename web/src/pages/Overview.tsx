@@ -5,7 +5,9 @@ import { Section, Severity, StatusIcon, plural, usePages } from '../ui'
 import { Rounds } from './Rounds'
 
 export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; meta: Meta; events: ScanEvent[]; runs: AgentRun[]; rounds: Round[] }) {
-  const plan = usePages(scan.report?.pentestPlan ?? [], 10)
+  // the user can mark a finding as false positive after the report is written
+  const isOpen = (id: string) => scan.findings.find((f) => f.id === id)?.verdict !== 'false_positive'
+  const plan = usePages((scan.report?.pentestPlan ?? []).filter((p) => isOpen(p.findingId)), 10)
   const { report } = scan
   if (!report) return <Progress meta={meta} events={events} runs={runs} rounds={rounds} />
 
@@ -22,7 +24,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
           </Section>
           <Section title="Fix first">
             <ol className="panel divide-y divide-line">
-              {report.topRisks.map((r, i) => (
+              {report.topRisks.filter((r) => isOpen(r.findingId)).map((r, i) => (
                 <li key={r.findingId} className="flex gap-4 p-4">
                   <span className="font-mono text-muted">{i + 1}</span>
                   <div className="min-w-0 space-y-1">

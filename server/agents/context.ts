@@ -38,7 +38,7 @@ export function brief(memory: Memory, only: (f: Finding) => boolean = () => true
   return [
     list('Already known, most severe first:', code.map((f) => `${line(f)} | ${f.verdict}`), MAX_FINDINGS),
     packages.length ? list(`Vulnerable packages (${packages.length}):`, packages.map((f) => f.title), 15) : '',
-    list('Checked and not a problem, do not report again:', wrong.map((f) => `${f.title} | ${place(f)}${f.reviewedBy === 'user' ? ' | marked by the user: ' + (f.reason ?? '') : ''}`), MAX_FINDINGS),
+    list('Checked and not a problem, do not report again:', wrong.map((f) => `${f.title} | ${place(f)}${f.reviewedBy === 'user' ? ' | marked by the user: ' + (f.note || 'no reason given') : ''}`), MAX_FINDINGS),
     list('Tasks already done:', memory.tasks.slice(-MAX_TASKS).map((t) => `${t.round}. ${t.agent}: ${short(t.task, 200)} -> ${short(t.outcome, 300)}`), MAX_TASKS),
   ].filter(Boolean).join('\n\n')
 }

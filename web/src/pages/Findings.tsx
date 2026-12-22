@@ -125,7 +125,8 @@ const Details = ({ f, reviewer, duplicates }: { f: Finding; reviewer?: string; d
     )}
     {f.package && <p className="text-fg-2">{f.package.direct ? 'Direct' : 'Transitive'} {f.package.dev ? 'dev' : 'production'} dependency</p>}
     {f.details && <p className="whitespace-pre-wrap text-fg-2">{f.details}</p>}
-    {f.reason && <p><b className="font-semibold">{f.reviewedBy === 'user' ? 'Reason' : reviewer + ' agent'}:</b> {f.reason}</p>}
+    {f.reviewedBy === 'user' && <p><b className="font-semibold">Marked by you as {VERDICTS[verdictOf(f)].toLowerCase()}{f.note ? ':' : '.'}</b> {f.note}</p>}
+    {f.reason && <p><b className="font-semibold">{f.reviewedBy === 'user' ? 'Before that, the agent said' : reviewer + ' agent'}:</b> {f.reason}</p>}
     {f.validation && <p><b className="font-semibold">Validator:</b> {f.validation}</p>}
     <p><b className="font-semibold">Fix:</b> {f.fix}</p>
     {duplicates.length > 0 && (

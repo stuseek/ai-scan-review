@@ -19,6 +19,7 @@ export type Finding = {
   verdict?: 'confirmed' | 'false_positive' | 'unsure'
   reason?: string
   reviewedBy?: string // agent id, or 'user' when a person marked it: agents never change that
+  note?: string // why the user marked it
   validation?: string // why the Validator accepted or refuted a finding of another agent
   duplicateOf?: string // the Lead merged it into this finding, so it is shown there and not counted
   known?: boolean // already found in the previous scan of this repository

@@ -10,8 +10,8 @@ export async function carryOver(previous: Finding[], current: Finding[], dir: st
   const findings: Finding[] = current.map((f) => {
     const before = old.get(f.id)
     if (!before) return { ...f, known: false }
-    const { severity, verdict, reason, reviewedBy, duplicateOf } = before
-    return { ...f, severity, verdict, reason, reviewedBy, duplicateOf, known: true }
+    const { severity, verdict, reason, reviewedBy, note, duplicateOf } = before
+    return { ...f, severity, verdict, reason, reviewedBy, note, duplicateOf, known: true }
   })
 
   // scanners do not find these again, so look for the same line in the new code
