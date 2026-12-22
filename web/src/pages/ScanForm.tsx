@@ -3,19 +3,10 @@ import { startScan } from '../api'
 import { navigate } from '../router'
 import { ErrorText } from '../ui'
 
-const Count = ({ label, hint, value, min, onChange }: { label: string; hint: string; value: number; min: number; onChange: (n: number) => void }) => (
-  <label className="flex max-w-[300px] flex-col gap-1">
-    <span className="font-medium">{label}</span>
-    <input type="number" required min={min} max={10} value={value} onChange={(e) => onChange(e.target.valueAsNumber)} className="field w-20 font-mono" />
-    <span className="text-xs text-muted">{hint}</span>
-  </label>
-)
-
 // Starts the first scan of a repository, or a rescan when the repository is given.
 export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agents: boolean }) {
   const [repoUrl, setRepoUrl] = useState(fixedUrl ?? '')
   const [rounds, setRounds] = useState(3)
-  const [brainstormRounds, setBrainstormRounds] = useState(5)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -24,7 +15,7 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
     setBusy(true)
     setError('')
     try {
-      const { id } = await startScan(repoUrl, { rounds, brainstormRounds })
+      const { id } = await startScan(repoUrl, { rounds })
       navigate('/scans/' + id)
     } catch (err) {
       setError((err as Error).message)
@@ -46,10 +37,11 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
         </div>
       )}
       {agents ? (
-        <div className="flex flex-wrap gap-x-10 gap-y-4">
-          <Count label="Iterations" hint="The Lead plans each one from the results of the last." value={rounds} min={1} onChange={setRounds} />
-          <Count label="Extra with Brainstormer" hint="Used only when the Lead runs out of ideas. Stops early if there are no new ones." value={brainstormRounds} min={0} onChange={setBrainstormRounds} />
-        </div>
+        <label className="flex flex-col gap-1">
+          <span className="font-medium">Iterations</span>
+          <input type="number" required min={1} max={10} value={rounds} onChange={(e) => setRounds(e.target.valueAsNumber)} className="field w-20 font-mono" />
+          <span className="text-xs text-muted">The Lead plans each one from the results of the last. If it runs out of ideas, the Brainstormer adds a few more.</span>
+        </label>
       ) : (
         <p className="border-l-2 border-medium-fg bg-medium-bg px-3 py-2 text-medium-fg">No Claude API key is set, so scans run with the rule scanners only. Add ANTHROPIC_API_KEY to .env to turn on the agents.</p>
       )}

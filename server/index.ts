@@ -23,7 +23,6 @@ const NewScan = z.object({
   repoUrl: z.string().trim().regex(GITHUB_URL, 'Use a public GitHub repo URL, like https://github.com/owner/repo')
     .transform((url) => url.replace(/(\.git)?\/?$/, '')),
   rounds: z.int().min(1).max(10).default(3),
-  brainstormRounds: z.int().min(0).max(10).default(5),
 })
 
 app.post('/api/scans', async (req, reply) => {

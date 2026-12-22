@@ -1,6 +1,6 @@
 import { AGENT_MODEL, LEAD_MODEL, agentsEnabled } from './agents/claude.js'
 import { CONTEXT_LIMIT, MAX_STEPS } from './agents/loop.js'
-import { MAX_TASKS } from './agents/review.js'
+import { BRAINSTORM_ROUNDS, MAX_TASKS } from './agents/review.js'
 import {
   BRAINSTORMER, BRAINSTORMER_PROMPT, FIXER, FIXER_PROMPT, LEAD, LEAD_PROMPT, PLANNER, PLANNER_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, VERIFIER, VERIFIER_PROMPT, specialistPrompt,
 } from './agents/roster.js'
@@ -68,7 +68,7 @@ export function meta() {
       { name: 'Second opinion', detail: 'The Validator tries to refute every new finding of the specialists. Only what survives is confirmed.' },
       { name: 'Your verdict wins', detail: 'A finding you mark as false positive stays that way in later scans. Agents cannot change it and are told not to report it again.' },
       { name: 'Step limit', detail: `Each agent stops after ${MAX_STEPS} model calls.` },
-      { name: 'Iteration limit', detail: `You set the number of iterations. Each one has at most ${MAX_TASKS} tasks, plus a review of every scanner finding in the first one.` },
+      { name: 'Iteration limit', detail: `You set the number of iterations. When the Lead has no ideas left, the Brainstormer adds up to ${BRAINSTORM_ROUNDS} more. Each one has at most ${MAX_TASKS} tasks, plus a review of every scanner finding in the first one.` },
       { name: 'Read limit', detail: `read_file returns at most ${MAX_LINES} lines per call.` },
       { name: 'Download limits', detail: `Files over ${MAX_FILE / 1024 / 1024} MB are skipped, repositories over ${MAX_TOTAL / 1024 / 1024} MB are refused.` },
       { name: 'Graceful failure', detail: 'If an agent fails or declines, the others go on and the lead sees the error in the next iteration. If the lead fails, the report is built from the verdicts the specialists already gave.' },

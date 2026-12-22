@@ -14,6 +14,7 @@ import {
 import { repoTools } from './tools.js'
 
 export const MAX_TASKS = 5 // in one iteration
+export const BRAINSTORM_ROUNDS = 5 // extra iterations when the lead has no ideas left
 
 const severity = z.enum(SEVERITIES)
 const verdict = z.enum(['confirmed', 'false_positive', 'unsure'])
@@ -250,7 +251,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
   }
 
   // the lead is out of ideas: extra iterations with the brainstormer, until it has none either
-  for (let extra = 0; exhausted && extra < settings.brainstormRounds && !stopped(); extra++) {
+  for (let extra = 0; exhausted && extra < BRAINSTORM_ROUNDS && !stopped(); extra++) {
     const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, brief(memory)].join('\n\n'), ['submit_ideas', submitIdeas])
     if (!ideas.length) {
       emit(scanId, 'pipeline', 'exhausted', { reason: 'The Brainstormer has no new ideas either.' })

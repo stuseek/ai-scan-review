@@ -28,8 +28,8 @@ beforeEach(async () => {
   await writeFile(join(dir, 'a.js'), 'run(x)\n')
 })
 
-async function review(findings: Finding[], rounds: number, brainstormRounds: number) {
-  const settings = { rounds, brainstormRounds }
+async function review(findings: Finding[], rounds: number) {
+  const settings = { rounds }
   const scanId = createScan('https://github.com/me/' + Math.random(), settings)
   await reviewWithAgents({ scanId, repoUrl: 'x', dir, files: ['a.js'], findings, settings, stopped: () => false })
   return getEvents(scanId).filter((e) => e.agent === 'pipeline').map((e) => e.type)
@@ -43,7 +43,7 @@ it('calls the brainstormer when the lead has no ideas, until it has none either'
   answers.brainstormer = [{ ideas: [{ agent: 'auth', idea: 'Look at the order of steps' }] }, { ideas: [] }]
   answers['lead report'] = [report]
 
-  const events = await review(findings, 5, 5)
+  const events = await review(findings, 5)
   expect(started.map((s) => s.label)).toEqual(['lead', 'auth', 'validator', 'lead #2', 'brainstormer', 'auth #2', 'brainstormer #2', 'lead report'])
   expect(events).toEqual(['round', 'round_done', 'exhausted', 'round', 'round_done', 'exhausted', 'status'])
   expect(findings).toHaveLength(1) // the made up line is dropped
@@ -56,7 +56,7 @@ it('never changes the verdict of the user', async () => {
   answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'supply_chain', task: 'Look', finding_ids: [] }] }]
   answers.supply_chain = [{ ...nothing, reviews: [{ finding_ids: ['aaaaaaaaaaaa'], verdict: 'confirmed', severity: 'high', reason: 'no' }] }]
   answers['lead report'] = [report]
-  await review([mine], 1, 0)
+  await review([mine], 1)
   expect(mine).toMatchObject({ verdict: 'false_positive', severity: 'low' })
   expect(started[0].prompt).toContain('marked by the user: test code')
 })

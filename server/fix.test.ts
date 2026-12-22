@@ -25,7 +25,7 @@ const finding: Finding = {
 }
 
 function scanWithFix() {
-  const id = createScan('https://github.com/me/app', { rounds: 1, brainstormRounds: 0 })
+  const id = createScan('https://github.com/me/app', { rounds: 1 })
   updateScan(id, { status: 'done', findings: [finding] })
   saveFix(id, 'f1', { baseCommit: 'base1', files: [{ path: 'a.js', content: 'ok' }] })
   return getScan(id)!

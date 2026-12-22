@@ -32,7 +32,6 @@ export type Check = { verdict: 'fixed' | 'present' | 'unsure'; reason: string; b
 
 export type ScanSettings = {
   rounds: number // iterations planned by the lead
-  brainstormRounds: number // extra iterations with the Brainstormer, when the lead has no ideas left
 }
 
 export type ScanStats = { open: number; new: number; fixed: number }

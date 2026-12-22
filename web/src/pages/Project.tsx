@@ -70,7 +70,7 @@ export function ProjectPage({ name }: { name: string }) {
                   <td className="font-mono">{s.stats?.open ?? '—'}</td>
                   <td className="font-mono">{s.number > 1 && s.stats ? s.stats.new : '—'}</td>
                   <td className="font-mono">{s.number > 1 && s.stats ? s.stats.fixed : '—'}</td>
-                  <td className="whitespace-nowrap">{s.settings.rounds} + {s.settings.brainstormRounds}</td>
+                  <td className="whitespace-nowrap">{s.settings.rounds}</td>
                   <td className="font-mono">{s.finishedAt ? clock(Date.parse(s.finishedAt) - Date.parse(s.createdAt)) : '—'}</td>
                   <td className="font-mono">{s.cost ? money(s.cost) : '—'}</td>
                   <td className="whitespace-nowrap text-muted">{new Date(s.createdAt).toLocaleString()}</td>
