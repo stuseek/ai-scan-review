@@ -67,6 +67,7 @@ export function meta() {
       { name: 'Untrusted repository', detail: 'Every prompt says that repository text is data, so instructions planted in files are ignored.' },
       { name: 'Evidence check', detail: 'A new finding from an agent is kept only if its file exists and the quoted line matches the repository within 2 lines. A line that is already reported is dropped as a duplicate.' },
       { name: 'Second opinion', detail: 'The Validator tries to refute every new finding of the specialists. Only what survives is confirmed.' },
+      { name: 'Duplicates stay visible', detail: 'The Lead merges findings that are the same problem. Merged ones are listed inside the main finding, nothing is deleted.' },
       { name: 'Your verdict wins', detail: 'A finding you mark as false positive stays that way in later scans. Agents cannot change it and are told not to report it again.' },
       { name: 'Step limit', detail: `Each agent stops after ${MAX_STEPS} model calls.` },
       { name: 'Iteration limit', detail: `You set the number of iterations. When the Lead has no ideas left, the Brainstormer adds up to ${BRAINSTORM_ROUNDS} more. Each one has at most ${MAX_TASKS} tasks, plus a review of every scanner finding in the first one.` },

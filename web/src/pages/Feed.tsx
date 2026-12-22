@@ -76,6 +76,8 @@ function Item({ e }: { e: ScanEvent }) {
       return <p className="text-muted"><b className="font-semibold">Claim rejected:</b> {d.title} ({d.file}:{d.line}). {d.why}.</p>
     case 'validated':
       return <p><b className="font-semibold">{{ confirmed: 'Confirmed', false_positive: 'Refuted', unsure: 'Unsure' }[d.verdict as string]}:</b> {d.title}. <span className="text-fg-2">{d.reason}</span></p>
+    case 'merged':
+      return <p><b className="font-semibold">Merged {plural(d.count, 'duplicate')} into:</b> {d.title}. <span className="text-fg-2">{d.reason}</span></p>
     case 'context_cleared':
       return <p className="text-muted">Context cleaned: {plural(d.results, 'old tool result')} dropped, {Math.round(d.tokens / 1000)}K tokens.</p>
     case 'fallback':

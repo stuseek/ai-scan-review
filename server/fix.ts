@@ -52,6 +52,7 @@ async function runOn(scan: Scan, f: Finding, dir: string, files: string[], agent
       f.details && 'Details: ' + f.details,
       f.reason && 'Why it is a problem: ' + f.reason,
       'Suggested fix: ' + f.fix,
+      ...scan.findings.filter((d) => d.duplicateOf === f.id).map((d) => `Also part of this finding: ${d.title}, ${d.file}${d.line ? ':' + d.line : ''}`),
       extra,
     ].filter(Boolean).join('\n'),
     tools: agent.tools.map((name) => tools[name as keyof typeof tools] as Tool),

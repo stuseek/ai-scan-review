@@ -13,7 +13,7 @@ const started: { label: string; prompt: string }[] = []
 vi.mock('./loop.js', () => ({
   runAgent: async ({ label, agent, prompt }: any) => {
     started.push({ label, prompt })
-    return answers[label === 'lead report' ? label : agent].shift()
+    return answers[label.startsWith('lead ') && !label.includes('#') ? label : agent].shift()
   },
 }))
 
@@ -75,4 +75,16 @@ it('a rescan keeps verdicts, finds agent issues at their new line, and reports w
     ['s1', true, 'false_positive', 1], ['s2', false, undefined, undefined], ['agent1', true, 'confirmed', 2],
   ])
   expect(fixed.map((f) => f.id)).toEqual(['gone'])
+})
+
+it('merges duplicates into one finding, but never a package', async () => {
+  const f = (id: string, more: Partial<Finding> = {}): Finding => ({ id, category: 'ci', rule: 'r', title: id, severity: 'low', file: 'a.js', fix: 'f', verdict: 'confirmed', ...more })
+  const list = [f('a'), f('b', { severity: 'high' }), f('c'), f('p', { package: { name: 'p', version: '1.0.0', dev: false, direct: true } })]
+  answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'supply_chain', task: 'Look', finding_ids: [] }] }]
+  answers.supply_chain = [nothing]
+  answers['lead merge'] = [{ groups: [{ keep_id: 'a', duplicate_ids: ['a', 'b', 'p', 'unknown'], reason: 'same' }, { keep_id: 'b', duplicate_ids: ['c'], reason: 'b is already merged' }] }]
+  answers['lead report'] = [report]
+  await review(list, 1)
+  expect(list.map((x) => x.duplicateOf)).toEqual([undefined, 'a', undefined, undefined])
+  expect(list[0].severity).toBe('high')
 })

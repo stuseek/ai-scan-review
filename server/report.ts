@@ -2,11 +2,11 @@ import { SEVERITIES, type Finding, type Report } from './types.js'
 
 const CATEGORY_ORDER = { secret: 0, code: 1, dependency: 2, ci: 3 }
 
-// Most severe first. Dev dependencies count one level lower, they don't ship to production.
+// Open findings, most severe first. Dev dependencies count one level lower, they don't ship to production.
 export function rank(findings: Finding[]) {
   const level = (f: Finding) => SEVERITIES.indexOf(f.severity) + (f.package?.dev ? 1 : 0)
   return findings
-    .filter((f) => f.verdict !== 'false_positive')
+    .filter((f) => f.verdict !== 'false_positive' && !f.duplicateOf)
     .sort((a, b) => level(a) - level(b) || CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category])
 }
 

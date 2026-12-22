@@ -88,6 +88,7 @@ function Funnel({ scan, runs }: { scan: Scan; runs: AgentRun[] }) {
     { name: 'Confirmed', value: byAgents('confirmed'), sub: true },
     { name: 'Refuted by the Validator', value: byAgents('false_positive'), sub: true },
     { name: 'Unsure', value: byAgents('unsure'), sub: true },
+    { name: 'Merged as duplicates', value: scan.findings.filter((f) => f.duplicateOf).length },
     { name: 'Dropped: no such line, or duplicate', value: runs.reduce((sum, r) => sum + r.rejected, 0) },
   ]
   const max = Math.max(1, ...rows.map((r) => r.value))
@@ -108,11 +109,11 @@ function Funnel({ scan, runs }: { scan: Scan; runs: AgentRun[] }) {
 
 // Compared with the previous scan of the same project.
 function Changes({ scan }: { scan: Scan }) {
-  const fresh = scan.findings.filter((f) => !f.known && f.verdict !== 'false_positive')
+  const fresh = scan.findings.filter((f) => !f.known && !f.duplicateOf && f.verdict !== 'false_positive')
   return (
     <Section title="Since the last scan">
       <p className="text-fg-2">
-        <Link to={`/scans/${scan.id}?tab=findings&state=new`} className="text-accent hover:underline">{fresh.length} new</Link>, {scan.fixed.length} fixed, {scan.findings.filter((f) => f.known).length} already known.
+        <Link to={`/scans/${scan.id}?tab=findings&state=new`} className="text-accent hover:underline">{fresh.length} new</Link>, {scan.fixed.length} fixed, {scan.findings.filter((f) => f.known && !f.duplicateOf).length} already known.
       </p>
       {!!scan.fixed.length && (
         <details className="mt-2">

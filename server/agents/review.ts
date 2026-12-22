@@ -9,7 +9,7 @@ import { AGENT_MODEL, LEAD_MODEL } from './claude.js'
 import { brief, describe, line, type Memory } from './context.js'
 import { runAgent, type Tool } from './loop.js'
 import {
-  BRAINSTORMER, BRAINSTORMER_PROMPT, LEAD, LEAD_PROMPT, PLANNER, PLANNER_PROMPT, REPORT_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, specialistPrompt,
+  BRAINSTORMER, BRAINSTORMER_PROMPT, LEAD, LEAD_PROMPT, MERGE_PROMPT, PLANNER, PLANNER_PROMPT, REPORT_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, specialistPrompt,
 } from './roster.js'
 import { repoTools } from './tools.js'
 
@@ -53,6 +53,14 @@ const submitResults = z.strictObject({
 
 const submitValidation = z.strictObject({
   reviews: z.array(z.strictObject({ finding_id: z.string(), verdict, severity, reason: z.string() })),
+})
+
+const mergeDuplicates = z.strictObject({
+  groups: z.array(z.strictObject({
+    keep_id: z.string().describe('The finding that stays in the list'),
+    duplicate_ids: z.array(z.string()),
+    reason: z.string().describe('Why it is the same problem, one short sentence'),
+  })),
 })
 
 const submitPlan = z.strictObject({
@@ -217,6 +225,24 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     emit(scanId, 'pipeline', 'round_done', { round, confirmed: count('confirmed'), refuted: count('false_positive'), unsure: count('unsure') })
   }
 
+  // The Lead says what is the same problem. Merged findings are kept inside the main one, nothing is deleted.
+  async function mergeFindings() {
+    const open = rank(findings)
+    if (open.length < 2) return
+    const list = open.map((f) => (f.package ? `${f.id} | package | ${f.title}` : line(f) + ' | ' + (f.snippet ?? '')))
+    const { groups } = await run({ id: LEAD.id, tools: [] }, MERGE_PROMPT, `Find duplicates in these ${open.length} findings.\n\n${list.join('\n')}`, ['merge_duplicates', mergeDuplicates], 'lead merge')
+    for (const g of groups) {
+      const main = byId.get(g.keep_id)
+      if (!main || main.duplicateOf || main.verdict === 'false_positive') continue
+      // two versions of a package are two problems: a package is never merged into something else
+      const same = open.filter((f) => g.duplicate_ids.includes(f.id) && f !== main && !f.package && !f.duplicateOf && !findings.some((x) => x.duplicateOf === f.id))
+      if (!same.length) continue
+      for (const f of same) f.duplicateOf = main.id
+      main.severity = SEVERITIES.find((s) => [main, ...same].some((f) => f.severity === s))!
+      emit(scanId, 'lead merge', 'merged', { title: main.title, count: same.length, reason: g.reason })
+    }
+  }
+
   const unreviewed = (a: (typeof SPECIALISTS)[number]) => findings.filter((f) => a.reviews(f) && !f.verdict).length
   const extensions: Record<string, number> = {}
   for (const f of files) {
@@ -261,8 +287,9 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
   }
   if (stopped()) emit(scanId, 'pipeline', 'stopped', {})
 
-  emit(scanId, 'pipeline', 'status', { status: 'reporting', message: 'Writing the plan and the report' })
+  emit(scanId, 'pipeline', 'status', { status: 'reporting', message: 'Merging duplicates, writing the plan and the report' })
   updateScan(scanId, { status: 'reporting' })
+  await mergeFindings().catch(() => {}) // the failure is in the log, the list just stays longer
   const confirmed = rank(findings.filter((f) => f.verdict === 'confirmed'))
 
   const testable = confirmed.filter((f) => f.category === 'code').slice(0, 25)
@@ -277,7 +304,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     [
       'Write the report.',
       inventory,
-      `Confirmed findings: ${confirmed.length} (${counts(confirmed)}). Not sure: ${findings.filter((f) => f.verdict === 'unsure').length}. False positives: ${findings.filter((f) => f.verdict === 'false_positive').length}.`,
+      `Confirmed findings: ${confirmed.length} (${counts(confirmed)}). Not sure: ${rank(findings).filter((f) => f.verdict === 'unsure').length}. False positives: ${findings.filter((f) => f.verdict === 'false_positive').length}.`,
       'Most severe confirmed findings:\n' + confirmed.slice(0, 40).map((f) => line(f) + (f.reason ? ' | ' + f.reason.slice(0, 300) : '')).join('\n'),
     ].join('\n\n'),
     ['submit_report', submitReport],

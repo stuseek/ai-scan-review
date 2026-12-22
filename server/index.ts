@@ -54,7 +54,7 @@ const Mark = z.strictObject({ verdict: z.enum(['confirmed', 'false_positive']), 
 
 async function mark(scan: Scan, finding: Finding, body: unknown) {
   const { verdict, reason } = Mark.parse(body)
-  const findings = scan.findings.map((f) => (f.id === finding.id ? { ...f, verdict, reason: reason || f.reason, reviewedBy: 'user' } : f))
+  const findings = scan.findings.map((f) => (f.id === finding.id || f.duplicateOf === finding.id ? { ...f, verdict, reason: reason || f.reason, reviewedBy: 'user' } : f))
   const report = scan.report && { ...scan.report, risk: rank(findings)[0]?.severity ?? ('none' as const) }
   updateScan(scan.id, { findings, report: report ?? undefined, stats: statsOf(findings, scan.fixed) })
 }

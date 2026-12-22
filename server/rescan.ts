@@ -10,8 +10,8 @@ export async function carryOver(previous: Finding[], current: Finding[], dir: st
   const findings: Finding[] = current.map((f) => {
     const before = old.get(f.id)
     if (!before) return { ...f, known: false }
-    const { severity, verdict, reason, reviewedBy } = before
-    return { ...f, severity, verdict, reason, reviewedBy, known: true }
+    const { severity, verdict, reason, reviewedBy, duplicateOf } = before
+    return { ...f, severity, verdict, reason, reviewedBy, duplicateOf, known: true }
   })
 
   // scanners do not find these again, so look for the same line in the new code
@@ -24,5 +24,7 @@ export async function carryOver(previous: Finding[], current: Finding[], dir: st
   }
 
   const ids = new Set(findings.map((f) => f.id))
-  return { findings, fixed: previous.filter((f) => !ids.has(f.id) && f.verdict !== 'false_positive') }
+  // the main finding is fixed but this one is not, so it is on its own now
+  for (const f of findings) if (f.duplicateOf && !ids.has(f.duplicateOf)) f.duplicateOf = undefined
+  return { findings, fixed: previous.filter((f) => !ids.has(f.id) && f.verdict !== 'false_positive' && !f.duplicateOf) }
 }

@@ -64,7 +64,7 @@ export const SPECIALISTS: AgentDef[] = [
 export const LEAD = {
   id: 'lead',
   name: 'Lead',
-  goal: 'Plans every iteration: which specialists to run and what they look for. Says when it has no ideas left. Writes the final report.',
+  goal: 'Plans every iteration: which specialists to run and what they look for. Says when it has no ideas left. Merges duplicates and writes the final report.',
   tools: ['list_routes', 'list_files', 'grep', 'read_file'],
 }
 
@@ -216,6 +216,23 @@ Set the severity by the real impact in this repository. The reason must name the
 ${UNTRUSTED}
 
 Give one review per issue, then call submit_validation.`
+
+export const MERGE_PROMPT = `You are the Lead of a security review of a GitHub repository. The search is finished. Find duplicates in the list of findings, so developers see each problem once.
+
+${CONTEXT}
+
+Merge findings when they are:
+- the same problem described twice, for example by a scanner and by an agent, or a vulnerable package and the same weakness described in the code that uses it
+- the same small problem repeated in several places, where one kind of edit fixes them all, for example actions that are not pinned, or the same password copied into a README
+Do not merge:
+- different problems, even on the same line or in the same function
+- different secrets, each one must be rotated
+- code issues of the same type in different routes, each one needs its own fix
+When you are not sure, do not merge. Keep the finding with the most precise place and text. If there are no duplicates, return an empty list.
+
+${UNTRUSTED}
+
+Call merge_duplicates.`
 
 export const REPORT_PROMPT = `You are the Lead of a security review of a GitHub repository. The review is finished. Write the final report for the developers.
 

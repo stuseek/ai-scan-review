@@ -20,6 +20,7 @@ export type Finding = {
   reason?: string
   reviewedBy?: string // agent id, or 'user' when a person marked it: agents never change that
   validation?: string // why the Validator accepted or refuted a finding of another agent
+  duplicateOf?: string // the Lead merged it into this finding, so it is shown there and not counted
   known?: boolean // already found in the previous scan of this repository
   foundBy?: string // the agent found it, not a scanner
   // set by the actions on the finding page

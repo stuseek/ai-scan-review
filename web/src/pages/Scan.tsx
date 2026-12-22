@@ -35,7 +35,7 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
   const tab = url.searchParams.get('tab') ?? 'overview'
   const tabs = [
     { id: 'overview', name: 'Overview' },
-    { id: 'findings', name: 'Findings', count: scan.findings.length },
+    { id: 'findings', name: 'Findings', count: scan.findings.filter((f) => !f.duplicateOf).length },
     { id: 'agents', name: 'Agents', count: reviewRuns.length },
   ]
   const end = scan.finishedAt ? Date.parse(scan.finishedAt) : now

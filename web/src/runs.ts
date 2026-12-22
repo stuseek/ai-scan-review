@@ -25,7 +25,7 @@ export type AgentRun = {
 
 // "Dependencies", or "Dependencies #2" for a re-run
 export const runName = (agents: AgentInfo[], run: AgentRun) =>
-  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.match(/#\d+|report/)?.[0]].filter(Boolean).join(' ')
+  [agents.find((a) => a.id === run.agent)?.name ?? run.agent, run.label.match(/#\d+|report|merge/)?.[0]].filter(Boolean).join(' ')
 
 export function agentRuns(events: ScanEvent[]): AgentRun[] {
   const runs = new Map<string, AgentRun>()
