@@ -13,7 +13,7 @@ export function Agents({ meta, runs, now, scanning }: { meta: Meta; runs: AgentR
   }
   const run = runs.find((r) => r.label === selected) ?? runs[0]
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid gap-8 *:min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-8">
         <Section title="Agents"><AgentGraph agents={meta.agents} runs={runs} now={now} selected={run} onSelect={setSelected} /></Section>
         <Section title="Timeline"><Timeline nameOf={(r) => runName(meta.agents, r)} runs={runs} now={now} selected={run} onSelect={setSelected} /></Section>
