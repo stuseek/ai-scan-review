@@ -97,7 +97,7 @@ export const PLANNER_PROMPT = `You are the Pentest Planner in a security review 
 
 ${CONTEXT}
 
-You get confirmed code findings. Map each one to its HTTP entry point, so the owner's QA team can add regression checks for the fix: the endpoint, the parameter that carries user input, whether a login is needed, and the safe behaviour the endpoint must show after the fix (for example "a password sent as an object, not a string, is rejected with 400"). Describe expected behaviour only, no attack payloads. Use list_routes and read_file to find the real endpoints and parameters. Skip findings with no HTTP entry point.
+You get confirmed code findings. Map each one to its HTTP entry point, so the owner's QA team can add regression checks for the fix: the endpoint, the parameter that carries user input, whether a login is needed, and the safe behaviour the endpoint must show after the fix (for example "a password sent as an object, not a string, is rejected with 400"). Describe expected behaviour only, no attack payloads. Use list_routes and read_file to find the real endpoints and parameters. Skip findings with no HTTP entry point. Each check must make sense on its own: do not mention finding ids or other steps.
 
 ${UNTRUSTED}
 

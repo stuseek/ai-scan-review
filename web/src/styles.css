@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+/* Visual language based on Astro UX DS (astrouxds.com): dense, calm, status first. */
+:root {
+  --canvas: #f2f5f8; --surface: #ffffff; --raised: #ffffff; --inset: #e7eef3; --hover: #e7eef3; --selected: #d6f3fa;
+  --line: #cdd8e0; --line-strong: #768b9b;
+  --fg: #162936; --fg-2: #344c5e; --muted: #566979;
+  --accent: #006783; --accent-fg: #ffffff; --focus: #007a99;
+  --critical-bg: #ffe5ec; --critical-fg: #901039; --high-bg: #ffeada; --high-fg: #913600;
+  --medium-bg: #fff2c2; --medium-fg: #715100; --low-bg: #e5edff; --low-fg: #344e92;
+  --queued-bg: #e9eef2; --queued-fg: #465869; --running-bg: #d6f3fa; --running-fg: #005c73;
+  --done-bg: #dcf5e9; --done-fg: #126140; --failed-bg: #ffe6e1; --failed-fg: #922c20;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --canvas: #0c141d; --surface: #121e2a; --raised: #192938; --inset: #09121b; --hover: #233747; --selected: #123a48;
+  --line: #2c4052; --line-strong: #607d91;
+  --fg: #e7eff6; --fg-2: #c0cdd8; --muted: #a5b7c5;
+  --accent: #75d9f1; --accent-fg: #09212b; --focus: #80e5ff;
+  --critical-bg: #471b30; --critical-fg: #ffb3ca; --high-bg: #482817; --high-fg: #ffc599;
+  --medium-bg: #3c3213; --medium-fg: #ffde83; --low-bg: #212f50; --low-fg: #b6cbff;
+  --queued-bg: #2a3743; --queued-fg: #c0cdd8; --running-bg: #123a48; --running-fg: #85e4fa;
+  --done-bg: #163b30; --done-fg: #94e8be; --failed-bg: #492521; --failed-fg: #ffbbb0;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-raised: var(--raised);
+  --color-inset: var(--inset); --color-hover: var(--hover); --color-selected: var(--selected);
+  --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg); --color-fg-2: var(--fg-2); --color-muted: var(--muted);
+  --color-accent: var(--accent); --color-accent-fg: var(--accent-fg);
+  --color-critical-bg: var(--critical-bg); --color-critical-fg: var(--critical-fg);
+  --color-high-bg: var(--high-bg); --color-high-fg: var(--high-fg);
+  --color-medium-bg: var(--medium-bg); --color-medium-fg: var(--medium-fg);
+  --color-low-bg: var(--low-bg); --color-low-fg: var(--low-fg);
+  --color-queued-bg: var(--queued-bg); --color-queued-fg: var(--queued-fg);
+  --color-running-bg: var(--running-bg); --color-running-fg: var(--running-fg);
+  --color-done-bg: var(--done-bg); --color-done-fg: var(--done-fg);
+  --color-failed-bg: var(--failed-bg); --color-failed-fg: var(--failed-fg);
+}
+
+@layer base {
+  body { background: var(--canvas); color: var(--fg); font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+  code, pre, .font-mono { font-variant-ligatures: none; }
+  button, summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  th { background: var(--inset); color: var(--fg-2); font: 600 12px/16px var(--font-sans); text-align: left; padding: 10px 12px; }
+  td { border-top: 1px solid var(--line); font-size: 13px; padding: 10px 12px; vertical-align: top; }
+}
+
+@layer components {
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  .btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; font-weight: 500; }
+  .btn:hover { background: var(--hover); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn-primary:hover { background: var(--accent); opacity: 0.9; }
+  .field { height: 32px; padding: 0 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .animate-spin { animation: none; } }

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createScan, getEvents, getRunLog, getScan, listRuns, listScans, type ScanEvent } from './db.js'
 import { bus } from './events.js'
 import { GITHUB_URL } from './github.js'
+import { meta } from './meta.js'
 import { runScan } from './scan.js'
 
 const app = Fastify({ logger: true })
@@ -23,6 +24,9 @@ app.post('/api/scans', async (req, reply) => {
 })
 
 app.get('/api/scans', async () => listScans())
+
+// Agents, tools, rules and limits, read from the code. The UI builds the graph and "How it works" from it.
+app.get('/api/meta', async () => meta())
 
 app.get<{ Params: { id: string } }>('/api/scans/:id', async (req, reply) => {
   return getScan(req.params.id) ?? reply.code(404).send({ error: 'Scan not found' })

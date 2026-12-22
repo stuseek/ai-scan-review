@@ -11,7 +11,7 @@ export type Tool = {
   run: (input: any) => string | Promise<string>
 }
 
-const MAX_STEPS = 20
+export const MAX_STEPS = 20
 
 function toApiTool(tool: Tool): BetaTool {
   const { $schema, ...schema } = z.toJSONSchema(tool.schema) as Record<string, unknown>

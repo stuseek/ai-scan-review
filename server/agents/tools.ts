@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { maskSecrets } from '../scanners/secrets.js'
 import type { Tool } from './loop.js'
 
-const MAX_LINES = 250
+export const MAX_LINES = 250
 const CODE_FILE = /\.(js|jsx|ts|tsx|mjs|cjs)$/
 const LOCK_FILE = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/
 const ROUTE = /\b(app|router|server|api)\.(get|post|put|patch|delete|all)\(\s*['"`]([^'"`]+)['"`]/i

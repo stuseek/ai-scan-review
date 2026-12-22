@@ -2,8 +2,8 @@ import { extract } from 'tar'
 
 export const GITHUB_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
 
-const MAX_FILE = 1024 * 1024 // skip files over 1 MB
-const MAX_TOTAL = 200 * 1024 * 1024 // refuse repos over 200 MB unpacked
+export const MAX_FILE = 1024 * 1024 // skip files over 1 MB
+export const MAX_TOTAL = 200 * 1024 * 1024 // refuse repos over 200 MB unpacked
 const SKIP = /(^|\/)(node_modules|\.git|dist|build|coverage)\/|\.(png|jpe?g|gif|ico|svg|woff2?|ttf|eot|zip|gz|tgz|jar|mp4|mp3|pdf|exe|dll|so|dylib|wasm|min\.js)$/i
 
 // Downloads the default branch as a tarball and unpacks it into dir.
