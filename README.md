@@ -32,7 +32,7 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 1. **Overview** of the recorded scan: top risks, next steps, and the pentest plan.
 2. **Findings**: open one to see the code, the agent's reason and the Validator's answer. Three code findings and one package have a fix with a diff.
 3. **Agents**: who ran, when, in parallel with whom, every tool call, and the full log as JSON.
-4. **How it works**: pipeline, rules, limits and guardrails. Names, rules and limits on this page come from the code, so they are always up to date. At the bottom is the system design: what runs now, and what I would change for many users.
+4. **How it works**: the pipeline, the shared memory of the agents, and the system design for many users. Guardrails, tools and rules are under *Details*, they come from the code.
 5. With a key, start a scan and watch it live. Then rescan the same project: known findings and your marks stay.
 
 | Agents at work | A finding with a proposed fix |
