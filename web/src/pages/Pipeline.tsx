@@ -31,8 +31,8 @@ export function Pipeline({ meta }: { meta: Meta }) {
     { name: 'Deduplicate', lead: true },
     { name: 'Retest plan' },
     { name: 'Report', lead: true },
-    { name: 'Fix', onClick: true },
-    { name: 'Check', onClick: true },
+    { name: 'Fix', optional: true },
+    { name: 'Check', optional: true },
   ]
   const afterX = (i: number) => 676 + i * 112
 
@@ -83,14 +83,13 @@ export function Pipeline({ meta }: { meta: Meta }) {
 
       {/* after the loop */}
       <Arrow d={`M${LEAD + 50} ${AXIS} H${afterX(0) - 30}`} />
-      {after.map(({ name, lead, onClick }, i) => (
+      {after.map(({ name, lead, optional }, i) => (
         <g key={name}>
-          {i > 0 && <Arrow dashed={onClick} d={`M${afterX(i - 1) + 30} ${AXIS} H${afterX(i) - 30}`} />}
+          {i > 0 && <Arrow dashed={optional} d={`M${afterX(i - 1) + 30} ${AXIS} H${afterX(i) - 30}`} />}
           <Agent lead={lead} x={afterX(i)} y={AXIS} />
           <Label x={afterX(i)} y={AXIS + 48}>{name}</Label>
         </g>
       ))}
-      <Label x={(afterX(3) + afterX(4)) / 2} y={AXIS - 38} quiet>on click</Label>
 
       {/* legend */}
       <Agent lead x={842} y={MIDDLE + RING} r={8} />
