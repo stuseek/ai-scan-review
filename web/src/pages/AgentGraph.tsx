@@ -51,7 +51,7 @@ export function AgentGraph({ agents, runs, now, selected, onSelect }: Props) {
           const last = own.at(-1)
           const { x, y } = place(a)
           return (
-            <button key={a.id} disabled={!last} title={a.goal} onClick={() => onSelect(last!.label)}
+            <button key={a.id} disabled={!last} title={a.goal} onClick={() => onSelect((last!.status === 'running' ? last! : own[0]).label)}
               className={`absolute flex flex-col justify-between rounded-md border bg-raised p-2.5 text-left text-xs ${selected.agent === a.id ? 'border-accent outline-1 outline-accent' : 'border-line'} ${last ? 'hover:bg-hover' : 'opacity-60'}`}
               style={{ left: x, top: y, width: W, height: H }}>
               <span className="flex w-full items-center justify-between text-[13px] font-semibold">{a.name}<StatusIcon status={last?.status ?? 'queued'} /></span>

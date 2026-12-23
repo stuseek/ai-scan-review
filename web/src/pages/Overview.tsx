@@ -19,7 +19,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-8">
           <Section title="Summary">
-            {!report.byAgents && <p className="mb-2 font-medium">The lead agent did not write this report: it is built from the findings by rules.</p>}
+            {!report.byAgents && <p className="mb-2 font-medium">Built by rules, without agents.</p>}
             <p className="max-w-[80ch] text-fg-2">{report.summary}</p>
           </Section>
           <Section title="Fix first">
@@ -52,7 +52,6 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
 
       {report.pentestPlan.length > 0 && (
         <Section title="Retest plan">
-          <p className="mb-3 text-muted">Where to test each confirmed issue in the running app, and what must be true after the fix.</p>
           <div className="panel overflow-x-auto">
             <table className="reading min-w-[1000px] table-fixed">
               <thead><tr><th className="w-[14%]">Endpoint</th><th className="w-[17%]">Parameter</th><th className="w-[11%]">Login</th><th className="w-[36%]">Check after the fix</th><th>Finding</th></tr></thead>
@@ -88,10 +87,10 @@ function Funnel({ scan, runs }: { scan: Scan; runs: AgentRun[] }) {
     { name: 'Not reviewed', value: count(undefined), sub: true },
     { name: 'Found by agents', value: scan.findings.length - scanner.length },
     { name: 'Confirmed', value: byAgents('confirmed'), sub: true },
-    { name: 'Refuted by the Validator', value: byAgents('false_positive'), sub: true },
+    { name: 'Refuted', value: byAgents('false_positive'), sub: true },
     { name: 'Unsure', value: byAgents('unsure'), sub: true },
     { name: 'Merged as duplicates', value: scan.findings.filter((f) => f.duplicateOf).length },
-    { name: 'Dropped: no such line, or duplicate', value: runs.reduce((sum, r) => sum + r.rejected, 0) },
+    { name: 'Rejected', value: runs.reduce((sum, r) => sum + r.rejected, 0) },
   ]
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (

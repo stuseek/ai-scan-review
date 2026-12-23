@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Meta } from '../api'
 import { useApi } from '../hooks'
-import { Link } from '../router'
 import { ErrorText, Section, Severity } from '../ui'
 import { Pipeline } from './Pipeline'
 import { NOW_AND_LATER, SystemDesign } from './SystemDesign'
@@ -15,10 +14,7 @@ export function HowItWorks() {
   const rules = meta.rules.filter((r) => (r.scanner + r.id + r.title).toLowerCase().includes(search.toLowerCase()))
   return (
     <div className="space-y-10">
-      <div>
-        <h1 className="mb-2 text-2xl font-semibold">How it works</h1>
-        <p className="text-fg-2">It reads the source code and never attacks a running app. See also the <Link to="/agents" className="text-accent hover:underline">list of agents</Link>.</p>
-      </div>
+      <h1 className="text-2xl font-semibold">How it works</h1>
       <Section title="Pipeline"><Pipeline meta={meta} /></Section>
       <Section title="System design for many users"><SystemDesign /></Section>
       <Section title="Details">

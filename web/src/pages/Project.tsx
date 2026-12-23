@@ -34,8 +34,7 @@ export function ProjectPage({ name }: { name: string }) {
       </div>
 
       {rescan && (
-        <div className="panel space-y-4 p-4">
-          <p className="max-w-[80ch] text-fg-2">The Lead gets everything found before, with the verdicts and your marks. Agents review only what is new, then look further.</p>
+        <div className="panel p-4">
           <ScanForm repoUrl={scans[0].repoUrl} agents={meta.agentsEnabled} />
         </div>
       )}
@@ -43,14 +42,14 @@ export function ProjectPage({ name }: { name: string }) {
       {done && (
         <Section title="Latest result">
           <div className="panel flex flex-wrap items-center gap-x-10 gap-y-4 p-4">
-            {[['Open findings', done.stats?.open], ...(done.number > 1 ? [['New in this scan', done.stats?.new], ['Fixed since the scan before', done.stats?.fixed]] : [])].map(([label, value]) => (
+            {[['Open findings', done.stats?.open], ...(done.number > 1 ? [['New', done.stats?.new], ['Fixed', done.stats?.fixed]] : [])].map(([label, value]) => (
               <div key={label}>
                 <div className="text-xs text-muted">{label}</div>
                 <div className="font-mono text-2xl leading-8 font-medium">{value}</div>
               </div>
             ))}
             <span className="flex gap-2 md:ml-auto">
-              <Link className="btn" to={'/scans/' + done.id}>Report of scan #{done.number}</Link>
+              <Link className="btn" to={'/scans/' + done.id}>Report</Link>
               <Link className="btn" to={`/scans/${done.id}?tab=findings`}>Findings</Link>
             </span>
           </div>

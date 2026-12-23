@@ -2,11 +2,11 @@ import type { AgentInfo, Meta } from '../api'
 import { useApi } from '../hooks'
 import { ErrorText, Section, money } from '../ui'
 
-const GROUPS: { title: string; note: string; roles: AgentInfo['role'][] }[] = [
-  { title: 'Lead and ideas', note: 'Decide what to look at in each iteration.', roles: ['lead', 'brainstormer'] },
-  { title: 'Specialists', note: 'Run in parallel, each in its own area.', roles: ['specialist'] },
-  { title: 'Validation and planning', note: 'Check the results and prepare them for people.', roles: ['validator', 'planner'] },
-  { title: 'On request', note: 'Run only when you press a button on a finding.', roles: ['action'] },
+const GROUPS: { title: string; roles: AgentInfo['role'][] }[] = [
+  { title: 'Planning', roles: ['lead', 'brainstormer'] },
+  { title: 'Specialists', roles: ['specialist'] },
+  { title: 'Checking', roles: ['validator', 'planner'] },
+  { title: 'Fixing', roles: ['action'] },
 ]
 
 export function AgentsPage() {
@@ -15,16 +15,12 @@ export function AgentsPage() {
   if (!meta) return <p className="text-muted">Loading…</p>
   return (
     <div className="space-y-10">
-      <div>
-        <h1 className="mb-2 text-2xl font-semibold">Agents</h1>
-        <p className="max-w-[80ch] text-fg-2">Every agent has one job, its own tools and its own conversation. The numbers are averages over all runs on this server.</p>
-      </div>
+      <h1 className="text-2xl font-semibold">Agents</h1>
       {GROUPS.map((g) => (
         <Section key={g.title} title={g.title}>
-          <p className="-mt-2 mb-3 text-muted">{g.note}</p>
           <div className="panel overflow-x-auto">
             <table className="reading min-w-[1060px] table-fixed">
-              <thead><tr><th className="w-40">Agent</th><th>Job</th><th className="w-[18%]">Tools</th><th className="w-44">Model</th><th className="w-20 text-right">Runs</th><th className="w-20 text-right">Time</th><th className="w-24 text-right">Cost</th></tr></thead>
+              <thead><tr><th className="w-40">Agent</th><th>Job</th><th className="w-[18%]">Tools</th><th className="w-44">Model</th><th className="w-20 text-right">Runs</th><th className="w-24 text-right">Avg time</th><th className="w-24 text-right">Avg cost</th></tr></thead>
               <tbody>{meta.agents.filter((a) => g.roles.includes(a.role)).map((a) => <Row key={a.id} a={a} stats={meta.agentStats.find((s) => s.agent === a.id)} />)}</tbody>
             </table>
           </div>
@@ -39,7 +35,7 @@ const Row = ({ a, stats }: { a: AgentInfo; stats?: Meta['agentStats'][number] })
     <td className="font-semibold text-fg">{a.name}</td>
     <td>
       {a.goal}
-      {a.owasp && <div className="mt-1 text-xs text-muted">OWASP Top 10: {a.owasp}</div>}
+      {a.owasp && <div className="mt-1 text-xs text-muted">OWASP {a.owasp}</div>}
       <details className="mt-1">
         <summary className="text-xs text-accent">Instructions</summary>
         <pre className="mt-2 max-h-96 overflow-auto rounded bg-inset p-3 font-mono text-xs leading-5 whitespace-pre-wrap">{a.prompt}</pre>

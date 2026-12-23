@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta } from '../api'
-import { runName, type AgentRun, type Round } from '../runs'
+import { runTitle, type AgentRun, type Round } from '../runs'
 import { Empty, Section } from '../ui'
 import { AgentGraph } from './AgentGraph'
 import { Feed } from './Feed'
@@ -16,6 +16,7 @@ export function Agents({ meta, runs, rounds, now, scanning }: Props) {
   }
   const run = runs.find((r) => r.label === selected) ?? runs[0]
   const agents = meta.agents.filter((a) => a.role !== 'action')
+  const own = runs.filter((r) => r.agent === run.agent)
   return (
     <div className="grid gap-8 *:min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-8">
@@ -23,7 +24,7 @@ export function Agents({ meta, runs, rounds, now, scanning }: Props) {
         <Section title="Timeline"><Timeline agents={agents} runs={runs} rounds={rounds} now={now} selected={run} onSelect={setSelected} /></Section>
         {!!rounds.length && <Section title="Iterations"><Rounds rounds={rounds} agents={agents} /></Section>}
       </div>
-      <Feed key={run.label} run={run} name={runName(agents, run)} siblings={runs.filter((r) => r.agent === run.agent)} onSelect={setSelected} />
+      <Feed key={run.agent} name={agents.find((a) => a.id === run.agent)?.name ?? run.agent} runs={own} titles={own.map((r) => runTitle(agents, r, rounds))} selected={selected} live={scanning} />
     </div>
   )
 }

@@ -67,7 +67,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
         {select('verdict', Object.keys(VERDICTS), (v) => VERDICTS[v])}
         {select('source', ['scanner', 'agent'])}
         {scan.number > 1 && select('state', ['new', 'known'])}
-        <span className="ml-auto text-[13px] text-muted">{matching.length} of {listed.length}</span>
+        {matching.length < listed.length && <span className="ml-auto text-[13px] text-muted">{matching.length} of {listed.length}</span>}
       </div>
       <div className="panel overflow-clip">
         {pager}

@@ -1,7 +1,7 @@
 import type { Meta, ScanSummary } from '../api'
 import { useApi } from '../hooks'
 import { Link } from '../router'
-import { DemoTag, Empty, ErrorText, Section, Severity, Status, plural, projectUrl, repoName, usePages } from '../ui'
+import { DemoTag, Empty, ErrorText, Section, Severity, Status, projectUrl, repoName, usePages } from '../ui'
 import { ScanForm } from './ScanForm'
 
 export function Home() {
@@ -26,7 +26,7 @@ export function Home() {
       <Section title="Projects">
         {scans.error && <ErrorText>{scans.error}</ErrorText>}
         <div className="panel overflow-x-auto">
-          {scans.data && !projects.length && <Empty>No projects yet. Scan a repository above to add one.</Empty>}
+          {scans.data && !projects.length && <Empty>No projects yet.</Empty>}
           {!!projects.length && (
             <table className="min-w-[720px]">
               <thead><tr><th>Project</th><th>Risk</th><th className="text-right">Open findings</th><th>Last scan</th><th className="text-right">Scans</th></tr></thead>
@@ -40,7 +40,7 @@ export function Home() {
                       <td>{done?.risk ? <Severity value={done.risk} /> : '—'}</td>
                       <td className="numeric">{done?.stats?.open ?? '—'}</td>
                       <td><span className="flex flex-wrap items-center gap-2"><Status value={last.status} /><span className="text-muted">{new Date(last.createdAt).toLocaleString()}</span></span></td>
-                      <td className="text-right whitespace-nowrap">{plural(list.length, 'scan')}</td>
+                      <td className="text-right whitespace-nowrap">{list.length}</td>
                     </tr>
                   )
                 })}

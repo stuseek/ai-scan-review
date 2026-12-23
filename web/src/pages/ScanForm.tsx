@@ -31,8 +31,8 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
           <input id="repo" autoFocus required value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"
             className="h-11 w-full rounded border border-line-strong bg-surface px-3 font-mono" />
           <p className="text-muted">
-            The code is only read, never executed. To try it, use{' '}
-            <button type="button" className="text-accent underline" onClick={() => setRepoUrl('https://github.com/OWASP/NodeGoat')}>OWASP/NodeGoat</button>, a vulnerable demo app.
+            Try{' '}
+            <button type="button" className="text-accent underline" onClick={() => setRepoUrl('https://github.com/OWASP/NodeGoat')}>OWASP/NodeGoat</button>
           </p>
         </div>
       )}
@@ -40,10 +40,9 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
         <label className="flex flex-col gap-1">
           <span className="font-medium">Iterations</span>
           <input type="number" required min={1} max={50} value={rounds} onChange={(e) => setRounds(e.target.valueAsNumber)} className="field w-20 font-mono" />
-          <span className="text-xs text-muted">The Lead plans each one from the results of the last. If it runs out of ideas, the Brainstormer adds a few more.</span>
         </label>
       ) : (
-        <p className="border-l-2 border-medium-fg bg-medium-bg px-3 py-2 text-medium-fg">No Claude API key is set, so scans run with the rule scanners only. Add ANTHROPIC_API_KEY to .env to turn on the agents.</p>
+        <p className="border-l-2 border-medium-fg bg-medium-bg px-3 py-2 text-medium-fg">No ANTHROPIC_API_KEY in .env: only the scanners will run.</p>
       )}
       {error && <ErrorText>{error}</ErrorText>}
       <button disabled={busy} className="btn btn-primary h-10 px-5 text-sm disabled:opacity-60">{fixedUrl ? 'Start rescan' : 'Start scan'}</button>

@@ -58,7 +58,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
       {marking && !wrong && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setMarking(false); run('mark', { verdict: 'false_positive', reason }) }}>
           <label className="flex min-w-60 flex-1 flex-col gap-1">
-            <span>Why is it not a problem? The agents will see this in the next scan.</span>
+            <span>Reason</span>
             <input autoFocus maxLength={500} className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" />
           </label>
           <button className="btn btn-primary h-8">Mark</button>
@@ -71,8 +71,8 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
           <p><b className="font-semibold">Proposed fix:</b> {patch.summary}</p>
           <Diff text={patch.diff} />
           <p><b className="font-semibold">Check after the fix: {CHECK[patch.check.verdict].toLowerCase()}.</b> {patch.check.reason}</p>
-          {patch.check.breaksCode && <ErrorText>This fix may break the code. Read the check above before you use it.</ErrorText>}
-          <p className="text-muted">The project's tests were not run.{f.package?.direct && ' Run npm install to update the lock file.'}{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
+          {patch.check.breaksCode && <ErrorText>This fix may break the code.</ErrorText>}
+          <p className="text-muted">Tests were not run.{f.package?.direct && ' Run npm install to update the lock file.'}{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
           {patch.prUrl ? (
             <a className="btn" href={patch.prUrl} target="_blank" rel="noreferrer">View pull request</a>
           ) : (
@@ -86,7 +86,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
       {runs.map((r) => (
         <details key={r.label} open={r.status === 'running'}>
           <summary className="text-fg-2">{runName(meta.agents, r)} agent steps</summary>
-          <div className="mt-2"><Feed run={r} name={runName(meta.agents, r)} /></div>
+          <div className="mt-2"><Feed runs={[r]} name={runName(meta.agents, r)} live={r.status === 'running'} /></div>
         </details>
       ))}
     </div>

@@ -19,7 +19,7 @@ export function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-13 max-w-[1440px] items-center gap-4 px-4 whitespace-nowrap md:gap-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2 font-semibold">
@@ -34,15 +34,9 @@ export function App() {
           <button className="btn ml-auto" onClick={toggleTheme}>{theme === 'dark' ? 'Light' : 'Dark'} theme</button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-16 lg:px-8">
+      <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-24 lg:px-8">
         {scanId ? <ScanPage key={scanId} id={scanId} url={url} /> : project ? <ProjectPage key={project} name={project} /> : url.pathname === '/agents' ? <AgentsPage /> : url.pathname === '/how' ? <HowItWorks /> : <Home />}
       </main>
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-5 text-xs text-muted lg:px-8">
-          <span>AI Scan Review. White-box review: code is read, never executed.</span>
-          <span>AI verdicts can be wrong. Check a finding before you act on it.</span>
-        </div>
-      </footer>
     </div>
   )
 }
