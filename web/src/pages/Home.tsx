@@ -9,7 +9,12 @@ export function Home() {
   const meta = useApi<Meta>('/meta')
 
   // a project is all scans of one repository, the newest scan is first
-  const projects = Object.values(Object.groupBy(scans.data ?? [], (s) => repoName(s.repoUrl).toLowerCase())) as ScanSummary[][]
+  const byRepo = new Map<string, ScanSummary[]>()
+  for (const scan of scans.data ?? []) {
+    const repo = repoName(scan.repoUrl).toLowerCase()
+    byRepo.set(repo, [...(byRepo.get(repo) ?? []), scan])
+  }
+  const projects = [...byRepo.values()]
   const { shown, pager } = usePages(projects, 20)
 
   return (
