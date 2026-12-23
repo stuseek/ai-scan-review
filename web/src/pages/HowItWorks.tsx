@@ -4,8 +4,7 @@ import { useApi } from '../hooks'
 import { Link } from '../router'
 import { ErrorText, Section, Severity } from '../ui'
 import { Pipeline } from './Pipeline'
-import { SharedMemory } from './SharedMemory'
-import { SystemDesign } from './SystemDesign'
+import { NOW_AND_LATER, SystemDesign } from './SystemDesign'
 
 export function HowItWorks() {
   const { data: meta, error } = useApi<Meta>('/meta')
@@ -21,10 +20,10 @@ export function HowItWorks() {
         <p className="text-fg-2">It reads the source code and never attacks a running app. See also the <Link to="/agents" className="text-accent hover:underline">list of agents</Link>.</p>
       </div>
       <Section title="Pipeline"><Pipeline meta={meta} /></Section>
-      <Section title="Shared memory"><SharedMemory /></Section>
-      <Section title="System design"><SystemDesign /></Section>
+      <Section title="System design for many users"><SystemDesign /></Section>
       <Section title="Details">
         <div className="space-y-2">
+          <Details title="System design: now and later"><Table head={['Part', 'Now', 'For many users']} rows={NOW_AND_LATER.map(([part, now, later]) => [<b className="font-semibold">{part}</b>, now, later])} /></Details>
           <Details title="Context management"><Table head={['Rule', 'What it means']} rows={meta.context.map((c) => [<b className="font-semibold">{c.name}</b>, c.detail])} /></Details>
           <Details title="Guardrails"><Table head={['Guardrail', 'What it means']} rows={meta.guardrails.map((g) => [<b className="font-semibold">{g.name}</b>, g.detail])} /></Details>
           <Details title="Agent tools"><Table head={['Tool', 'What it does']} rows={meta.tools.map((t) => [<Code>{t.name}</Code>, t.description])} /></Details>
