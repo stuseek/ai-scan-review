@@ -39,7 +39,7 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
       {agents ? (
         <label className="flex flex-col gap-1">
           <span className="font-medium">Iterations</span>
-          <input type="number" required min={1} max={10} value={rounds} onChange={(e) => setRounds(e.target.valueAsNumber)} className="field w-20 font-mono" />
+          <input type="number" required min={1} max={50} value={rounds} onChange={(e) => setRounds(e.target.valueAsNumber)} className="field w-20 font-mono" />
           <span className="text-xs text-muted">The Lead plans each one from the results of the last. If it runs out of ideas, the Brainstormer adds a few more.</span>
         </label>
       ) : (

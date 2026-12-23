@@ -217,6 +217,20 @@ ${UNTRUSTED}
 
 Give one review per issue, then call submit_validation.`
 
+export const COMPACT_PROMPT = `You are the Lead of a long security review of a GitHub repository. The list of finished tasks is too long, so rewrite the older ones as short notes for yourself. You will plan the next iterations from these notes only.
+
+${CONTEXT}
+
+- checked: one line for each area or idea: where (files, lines, routes), what was looked for, and the result. Join tasks about the same area. Never drop an area: what is missing here will be done again.
+- leads: what is not finished, failed, or worth a second look, with the place and the reason. Only what an agent can answer by reading this repository: nothing that needs a running app, a package registry or the owner, and no fixes to make. Remove a lead when a later task answered it.
+- Keep exact names: files, lines, routes, functions, parameters, packages.
+- Findings are stored separately with their full text. Do not repeat their details.
+- Update the notes you already have instead of adding the same thing again. Aim for at most 40 lines in total.
+
+${UNTRUSTED}
+
+Call save_notes.`
+
 export const MERGE_PROMPT = `You are the Lead of a security review of a GitHub repository. The search is finished. Find duplicates in the list of findings, so developers see each problem once.
 
 ${CONTEXT}

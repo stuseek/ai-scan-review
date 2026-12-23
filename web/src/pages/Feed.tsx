@@ -76,6 +76,8 @@ function Item({ e }: { e: ScanEvent }) {
       return <p className="text-muted"><b className="font-semibold">Claim rejected:</b> {d.title} ({d.file}:{d.line}). {d.why}.</p>
     case 'validated':
       return <p><b className="font-semibold">{{ confirmed: 'Confirmed', false_positive: 'Refuted', unsure: 'Unsure' }[d.verdict as string]}:</b> {d.title}. <span className="text-fg-2">{d.reason}</span></p>
+    case 'compacted':
+      return <p><b className="font-semibold">History shortened:</b> {plural(d.tasks, 'older task')} turned into notes, {(d.before / 1000).toFixed(1)}K → {(d.after / 1000).toFixed(1)}K tokens. All findings stay in full.</p>
     case 'merged':
       return <p><b className="font-semibold">Merged {plural(d.count, 'duplicate')} into:</b> {d.title}. <span className="text-fg-2">{d.reason}</span></p>
     case 'context_cleared':

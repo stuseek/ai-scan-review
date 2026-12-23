@@ -13,7 +13,7 @@ const started: { label: string; prompt: string }[] = []
 vi.mock('./loop.js', () => ({
   runAgent: async ({ label, agent, prompt }: any) => {
     started.push({ label, prompt })
-    return answers[label.startsWith('lead ') && !label.includes('#') ? label : agent].shift()
+    return answers[label.match(/^lead (report|merge|compact)/)?.[0] ?? agent].shift()
   },
 }))
 
@@ -56,7 +56,11 @@ it('never changes the verdict of the user', async () => {
   answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'supply_chain', task: 'Look', finding_ids: [] }] }]
   answers.supply_chain = [{ ...nothing, reviews: [{ finding_ids: ['aaaaaaaaaaaa'], verdict: 'confirmed', severity: 'high', reason: 'no' }] }]
   answers['lead report'] = [report]
-  await review([mine], 1)
+  const list = [{ ...mine, line: 1 }]
+  answers.supply_chain[0].new_findings = [issue] // the same line again, as a new finding
+  await review(list, 1)
+  expect(list).toHaveLength(1)
+  Object.assign(mine, list[0])
   expect(mine).toMatchObject({ verdict: 'false_positive', severity: 'low' })
   expect(started[0].prompt).toContain('marked by the user: test code')
 })
@@ -87,4 +91,24 @@ it('merges duplicates into one finding, but never a package', async () => {
   await review(list, 1)
   expect(list.map((x) => x.duplicateOf)).toEqual([undefined, 'a', undefined, undefined])
   expect(list[0].severity).toBe('high')
+})
+
+it('keeps every finding and a short history in a scan with 50 iterations', async () => {
+  const findings: Finding[] = []
+  await writeFile(join(dir, 'a.js'), Array.from({ length: 50 }, (_, i) => `run(${i})`).join('\n'))
+  const rounds = Array.from({ length: 50 }, (_, i) => i)
+  answers.lead = rounds.map((i) => ({ reason: 'x', exhausted: false, tasks: [{ agent: 'auth', task: `Task number ${i}. ` + 'Look at the routes. '.repeat(30), finding_ids: [] }] }))
+  answers.auth = rounds.map((i) => ({ ...nothing, summary: 'Long story. '.repeat(60), new_findings: [{ ...issue, title: `Issue ${i}`, line: i + 1, line_text: `run(${i})` }] }))
+  answers.validator = rounds.map(() => ({ reviews: [] }))
+  answers['lead merge'] = [{ groups: [] }]
+  answers['lead report'] = [report]
+  answers['lead compact'] = rounds.map(() => ({ checked: ['routes: nothing new'], leads: ['app.js:9 not finished'] }))
+
+  await review(findings, 50)
+  const last = started.filter((s) => /^lead( #\d+)?$/.test(s.label)).at(-1)!.prompt
+  for (const i of rounds.slice(0, 49)) expect(last).toContain(`| Issue ${i} |`)
+  expect(last).toContain('Task number 48.')
+  expect(last).not.toContain('Task number 5.')
+  expect(last).toContain('app.js:9 not finished')
+  expect(last.length / 4).toBeLessThan(12_000)
 })

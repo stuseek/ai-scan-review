@@ -6,6 +6,7 @@ import {
 } from './agents/roster.js'
 import { MAX_LINES, repoTools } from './agents/tools.js'
 import { agentStats } from './db.js'
+import { COMPACT_OVER, KEEP_TASKS } from './agents/context.js'
 import { MAX_FILE, MAX_TOTAL } from './github.js'
 import { dockerRules, rootUserRule, workflowRules } from './scanners/ci.js'
 import { codeRules } from './scanners/code.js'
@@ -54,8 +55,9 @@ export function meta() {
     ],
     context: [
       { name: 'Fresh start', detail: 'Every agent run is a new conversation. Agents never see the messages of other agents.' },
-      { name: 'Shared memory', detail: 'The scan keeps one list of findings, verdicts and finished tasks. Each agent gets a short brief from it, only for its area.' },
-      { name: 'Limited brief', detail: 'The brief has at most 60 findings and the last 40 tasks, most severe first. Vulnerable packages are listed by name only.' },
+      { name: 'Shared memory', detail: 'The scan keeps one memory: findings, verdicts, files already read, finished tasks. A specialist gets only what is known in its area. The Lead and the Brainstormer also get the history.' },
+      { name: 'Facts stay in full', detail: 'Every finding, every refuted claim with its reason, and every mark of yours is always in the brief. They are never summarized by a model.' },
+      { name: 'Old history is shortened', detail: `When the task history is over ${COMPACT_OVER / 1000}K tokens, the Lead rewrites older tasks as notes: what was checked where, and which leads are open. The last ${KEEP_TASKS} tasks stay in full. This keeps a scan with 50 iterations from going in circles.` },
       { name: 'Old results are dropped', detail: `When a conversation grows over ${CONTEXT_LIMIT / 1000}K tokens, the API removes the oldest tool results and keeps the last 4. The agent can read a file again.` },
       { name: 'Rescan', detail: 'Known findings, verdicts and your marks go into the next scan, so agents spend their time on what is new.' },
     ],

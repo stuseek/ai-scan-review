@@ -6,10 +6,10 @@ import { fingerprint } from '../scanners/files.js'
 import { maskSecrets } from '../scanners/secrets.js'
 import { SEVERITIES, type Finding, type Report, type ScanSettings } from '../types.js'
 import { AGENT_MODEL, LEAD_MODEL } from './claude.js'
-import { brief, describe, line, type Memory } from './context.js'
+import { compact, describe, history, known, line, newMemory } from './context.js'
 import { runAgent, type Tool } from './loop.js'
 import {
-  BRAINSTORMER, BRAINSTORMER_PROMPT, LEAD, LEAD_PROMPT, MERGE_PROMPT, PLANNER, PLANNER_PROMPT, REPORT_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, specialistPrompt,
+  BRAINSTORMER, BRAINSTORMER_PROMPT, COMPACT_PROMPT, LEAD, LEAD_PROMPT, MERGE_PROMPT, PLANNER, PLANNER_PROMPT, REPORT_PROMPT, SPECIALISTS, VALIDATOR, VALIDATOR_PROMPT, specialistPrompt,
 } from './roster.js'
 import { repoTools } from './tools.js'
 
@@ -55,6 +55,8 @@ const submitValidation = z.strictObject({
   reviews: z.array(z.strictObject({ finding_id: z.string(), verdict, severity, reason: z.string() })),
 })
 
+const saveNotes = z.strictObject({ checked: z.array(z.string()), leads: z.array(z.string()) })
+
 const mergeDuplicates = z.strictObject({
   groups: z.array(z.strictObject({
     keep_id: z.string().describe('The finding that stays in the list'),
@@ -88,7 +90,7 @@ type Input = { scanId: string; repoUrl: string; dir: string; files: string[]; fi
 // New findings are added to the "findings" array that was passed in.
 export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, settings, stopped }: Input): Promise<Report> {
   const tools = repoTools(dir, files)
-  const memory: Memory = { findings, tasks: [] }
+  const memory = newMemory(findings)
   const byId = new Map(findings.map((f) => [f.id, f]))
   const runs: Record<string, number> = {}
 
@@ -102,7 +104,14 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
       model: agent.id === LEAD.id ? LEAD_MODEL : AGENT_MODEL,
       system,
       prompt,
-      tools: agent.tools.map((n) => tools[n as keyof typeof tools] as Tool),
+      tools: agent.tools.map((n) => {
+        const tool = tools[n as keyof typeof tools] as Tool
+        if (n !== 'read_file') return tool
+        return { ...tool, run: (input: any) => {
+          (memory.filesRead[agent.id] ??= new Set()).add(input.path)
+          return tool.run(input)
+        } }
+      }),
       finish: { name: submit[0], description: 'Submit the result. This ends your work.', schema: submit[1], run: (result: any) => { check?.(result); return 'Saved.' } },
     })
     return result as z.infer<T>
@@ -134,15 +143,20 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
         `Task from the lead: ${task}`,
         `Repository: ${repoUrl} (${files.length} files)`,
         `Findings to review (${assigned.length}):\n${assigned.map(describe).join('\n') || 'none'}`,
-        brief(memory, (f) => !f.package && !assigned.includes(f)),
+        known(memory, (f) => !f.package && !assigned.includes(f)),
       ].join('\n\n'),
       ['submit_results', submitResults],
       label,
       // small models sometimes lose a part of a long answer, so ask once for what is missing
-      ({ reviews }) => {
+      ({ summary, reviews }) => {
+        if (asked) return
+        if (/<\/?(summary|parameter)/.test(summary)) {
+          asked = true
+          throw new Error('Not saved: other fields ended up inside the summary. Call submit_results again with every field in its place.')
+        }
         const reviewed = new Set(reviews.flatMap((r) => r.finding_ids))
         const missing = assigned.filter((f) => !reviewed.has(f.id))
-        if (!missing.length || asked) return
+        if (!missing.length) return
         asked = true
         throw new Error(`Not saved: ${missing.length} findings have no review: ${missing.map((f) => f.id).join(', ')}. Call submit_results again with the full result.`)
       },
@@ -160,9 +174,10 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     const added: Finding[] = []
     for (const issue of result.new_findings) {
       const lineNo = await checkEvidence(issue.file, issue.line, issue.line_text)
+      const marked = findings.some((f) => f.reviewedBy === 'user' && f.verdict === 'false_positive' && f.file === issue.file && f.line === lineNo)
       const duplicate = findings.some((f) => f.foundBy && f.file === issue.file && f.line === lineNo && !added.includes(f))
-      if (!lineNo || duplicate) {
-        const why = duplicate ? 'This line is already reported' : 'This line does not exist in the repository'
+      if (!lineNo || duplicate || marked) {
+        const why = marked ? 'The user marked this line as a false positive' : duplicate ? 'This line is already reported' : 'This line does not exist in the repository'
         emit(scanId, label, 'rejected', { title: issue.title, file: issue.file, line: issue.line, why })
         continue
       }
@@ -243,6 +258,17 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     }
   }
 
+  let compactions = 0
+  async function brief() {
+    const label = 'lead compact' + (compactions ? ' #' + (compactions + 1) : '')
+    const done = await compact(memory, (prompt) => run({ id: LEAD.id, tools: [] }, COMPACT_PROMPT, prompt, ['save_notes', saveNotes], label)).catch(() => null)
+    if (done) {
+      compactions++
+      emit(scanId, label, 'compacted', done)
+    }
+    return known(memory) + '\n\n' + history(memory)
+  }
+
   const unreviewed = (a: (typeof SPECIALISTS)[number]) => findings.filter((f) => a.reviews(f) && !f.verdict).length
   const extensions: Record<string, number> = {}
   for (const f of files) {
@@ -260,7 +286,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
   let round = 0
   let exhausted = false
   while (round < settings.rounds && !stopped()) {
-    const plan = await run(LEAD, LEAD_PROMPT, [`Plan iteration ${round + 1} of ${settings.rounds}.`, inventory, waiting(), brief(memory)].join('\n\n'), ['plan_iteration', planIteration])
+    const plan = await run(LEAD, LEAD_PROMPT, [`Plan iteration ${round + 1} of ${settings.rounds}.`, inventory, waiting(), await brief()].join('\n\n'), ['plan_iteration', planIteration])
     const tasks = plan.tasks.slice(0, MAX_TASKS)
     // every scanner finding gets a review, also when the lead forgets an area
     for (const a of SPECIALISTS) {
@@ -278,7 +304,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
 
   // the lead is out of ideas: extra iterations with the brainstormer, until it has none either
   for (let extra = 0; exhausted && extra < BRAINSTORM_ROUNDS && !stopped(); extra++) {
-    const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, brief(memory)].join('\n\n'), ['submit_ideas', submitIdeas])
+    const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, await brief()].join('\n\n'), ['submit_ideas', submitIdeas])
     if (!ideas.length) {
       emit(scanId, 'pipeline', 'exhausted', { reason: 'The Brainstormer has no new ideas either.' })
       break
