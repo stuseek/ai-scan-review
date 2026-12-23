@@ -37,25 +37,7 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 
 ## How a scan works
 
-```mermaid
-flowchart TD
-  repo[GitHub tarball] --> scanners
-  subgraph scanners[Scanners, in parallel, no AI]
-    deps[Dependencies: OSV.dev]
-    sec[Secrets]
-    code[Code rules]
-    ci[CI and Docker]
-  end
-  scanners --> lead[Lead plans an iteration]
-  lead --> spec[Specialists, in parallel:<br/>Dependencies, Injection, Auth, Secrets, Supply chain]
-  spec --> val[Validator tries to refute every new finding]
-  val -->|next iteration| lead
-  lead -->|own iterations done| brain[Brainstormer: 1 to 5 more iterations]
-  brain --> spec
-  brain -->|done| merge[Lead merges duplicates]
-  merge --> plan[Retest Planner]
-  plan --> report[Lead writes the report]
-```
+![Scanners give findings to the Lead. The Lead gives tasks to specialists, the Validator checks new findings, and everything goes through shared memory. Then duplicates are merged and the report is written.](docs/pipeline.png)
 
 ## Product decisions
 
@@ -76,8 +58,12 @@ flowchart TD
 - **Context.** Every agent starts with a clean conversation. Findings and user marks are always passed in full. Over 6K tokens the Lead shortens the task history and keeps the last 10 tasks, so a scan can run up to 50 iterations.
 - **Claude Haiku 5.5 for all agents.** With an early version, the same repository cost $1.03 on Opus 5.5 and $0.04 on Haiku. Haiku was good enough at code issues and weaker at dependencies: it confirmed all 142 advisories, Opus called 93 of them false positives. `LEAD_MODEL` and `AGENT_MODEL` change the models.
 - **Refusals.** Claude declined my first prompts for the Lead and the Planner. Now they say what this is, a defensive review by the owner, and never ask for exploits. If an agent is still declined, the others go on.
-- **Fastify, SQLite, server-sent events.** One process, one file. Every step is saved before it is sent, so a page reload shows the full history. The plan for many users (queue, a container per scan, Postgres, object storage) is in the app under *How it works*.
+- **Fastify, SQLite, server-sent events.** One process, one file. Every step is saved before it is sent, so a page reload shows the full history. The plan for many users is below.
 - **Nested packages are fixed without AI.** The app adds `overrides` to package.json and npm recalculates the lock file.
+
+The same app for many users:
+
+![A queue, one container per scan, a proxy with the keys, Postgres, and object storage for agent logs](docs/system-design.png)
 
 ## Security of the app itself
 
