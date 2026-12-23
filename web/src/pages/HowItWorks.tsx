@@ -4,6 +4,7 @@ import { useApi } from '../hooks'
 import { Link } from '../router'
 import { ErrorText, Section, Severity } from '../ui'
 import { Pipeline } from './Pipeline'
+import { SystemDesign } from './SystemDesign'
 
 export function HowItWorks({ theme }: { theme: string }) {
   const { data: meta, error } = useApi<Meta>('/meta')
@@ -31,15 +32,16 @@ export function HowItWorks({ theme }: { theme: string }) {
         <input type="search" aria-label="Search rules" placeholder="Search rules" className="field mb-3 w-60" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Table head={['Severity', 'Rule', 'Scanner', 'Fix']} rows={rules.map((r) => [<Severity value={r.severity} />, <>{r.title}<br /><Code>{r.id}</Code></>, r.scanner, r.fix])} />
       </Section>
+      <Section title="System design"><SystemDesign /></Section>
     </div>
   )
 }
 
 const Code = ({ children }: { children: string }) => <code className="font-mono text-xs text-muted">{children}</code>
 
-const Table = ({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) => (
+export const Table = ({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) => (
   <div className="panel overflow-x-auto">
-    <table className={head.length === 2 ? "reading reference" : "reading rules min-w-[800px]"}>
+    <table className={head.length === 4 ? 'reading rules min-w-[800px]' : head.length === 3 ? 'reading reference min-w-[720px]' : 'reading reference'}>
       <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
     </table>

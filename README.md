@@ -32,7 +32,7 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 1. **Overview** of the recorded scan: top risks, next steps, and the pentest plan.
 2. **Findings**: open one to see the code, the agent's reason and the Validator's answer. Three code findings and one package have a fix with a diff.
 3. **Agents**: who ran, when, in parallel with whom, every tool call, and the full log as JSON.
-4. **How it works**: pipeline, rules, limits and guardrails. This page is built from the code, so it is always up to date.
+4. **How it works**: pipeline, rules, limits and guardrails. Names, rules and limits on this page come from the code, so they are always up to date. At the bottom is the system design: what runs now, and what I would change for many users.
 5. With a key, start a scan and watch it live. Then rescan the same project: known findings and your marks stay.
 
 | Agents at work | A finding with a proposed fix |
@@ -97,7 +97,7 @@ flowchart TD
 
 **Refusals.** Claude has safeguards for security topics. My first prompts for the Lead and the Planner were declined. I changed them to say what this is, a defensive review by the owner, and to ask for expected behaviour and never for exploits. If an agent is still declined, the others go on. A real product should apply for Anthropic's Cyber Verification Program.
 
-**Fastify, SQLite, server-sent events.** One process and one file, no queue and no Redis. Every step is saved before it is sent, so a page reload or a lost connection shows the full history. For many users I would move scans to a queue with workers and use Postgres.
+**Fastify, SQLite, server-sent events.** One process and one file, no queue and no Redis. Every step is saved before it is sent, so a page reload or a lost connection shows the full history. For many users I would move scans to a queue with workers, open each repository in its own container, and use Postgres. The *System design* section in the app compares both.
 
 **Nested packages are fixed without AI.** The app adds `overrides` to package.json and npm recalculates the lock file. If that does not remove the old version, the app says so.
 
@@ -112,7 +112,7 @@ flowchart TD
 ## How I used coding agents
 
 - **Claude Code** wrote most of the code, the tests and this README's first draft. I made the product and architecture decisions, and reviewed the result in the running app.
-- **Codex** did the visual design: it proposed the look (based on the Astro UX design system) and later redesigned all tables.
+- **Codex** did the visual design: it proposed the look (based on the Astro UX design system) and later redesigned all tables and the pipeline diagram.
 
 Decisions that were mine: white-box and not black-box, a Lead with specialists, a mandatory Brainstormer, the Lead merging duplicates instead of one more agent, a log for every agent, one command to start, and simple code with few abstractions.
 
