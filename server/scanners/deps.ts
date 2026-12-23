@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchRetry } from '../http.js'
 import { SEVERITIES, type Finding, type Severity } from '../types.js'
 import { fingerprint } from './files.js'
 
@@ -78,7 +79,7 @@ async function osvBatch(packages: Pkg[]) {
   const ids: string[][] = []
   for (let i = 0; i < packages.length; i += 500) {
     const queries = packages.slice(i, i + 500).map((p) => ({ package: { name: p.name, ecosystem: 'npm' }, version: p.version }))
-    const res = await fetch(`${OSV}/querybatch`, {
+    const res = await fetchRetry(`${OSV}/querybatch`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ queries }),
@@ -95,7 +96,7 @@ async function osvDetails(ids: string[]) {
   for (let i = 0; i < ids.length; i += 20) {
     await Promise.all(
       ids.slice(i, i + 20).map(async (id) => {
-        const res = await fetch(`${OSV}/vulns/${id}`)
+        const res = await fetchRetry(`${OSV}/vulns/${id}`)
         if (res.ok) details.set(id, await res.json())
       }),
     )

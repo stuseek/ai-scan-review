@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    init: true
+    # only this computer can open it: the app has no login
+    ports: ["127.0.0.1:3000:3000"]
+    # optional: without a key you see the recorded scan, and new scans run without agents
+    env_file:
+      - path: .env
+        required: false
+    volumes: ["data:/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:

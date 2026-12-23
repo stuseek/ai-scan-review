@@ -34,6 +34,7 @@ export type Check = { verdict: 'fixed' | 'present' | 'unsure'; reason: string; b
 
 export type ScanSettings = {
   rounds: number // iterations planned by the lead
+  demo?: boolean // the recorded scan that comes with the app
 }
 
 export type ScanStats = { open: number; new: number; fixed: number }

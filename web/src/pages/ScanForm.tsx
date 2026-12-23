@@ -32,7 +32,7 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
             className="h-11 w-full rounded border border-line-strong bg-surface px-3 font-mono" />
           <p className="text-muted">
             The code is only read, never executed. To try it, use{' '}
-            <button type="button" className="text-accent underline" onClick={() => setRepoUrl('https://github.com/snyk-labs/nodejs-goof')}>snyk-labs/nodejs-goof</button>, a vulnerable demo app.
+            <button type="button" className="text-accent underline" onClick={() => setRepoUrl('https://github.com/OWASP/NodeGoat')}>OWASP/NodeGoat</button>, a vulnerable demo app.
           </p>
         </div>
       )}

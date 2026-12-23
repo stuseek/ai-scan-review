@@ -1,7 +1,7 @@
 import type { Meta, ScanSummary } from '../api'
 import { useApi } from '../hooks'
 import { Link } from '../router'
-import { Empty, ErrorText, Section, Severity, Status, plural, projectUrl, repoName, usePages } from '../ui'
+import { DemoTag, Empty, ErrorText, Section, Severity, Status, plural, projectUrl, repoName, usePages } from '../ui'
 import { ScanForm } from './ScanForm'
 
 export function Home() {
@@ -31,7 +31,7 @@ export function Home() {
                   const done = list.find((s) => s.status === 'done')
                   return (
                     <tr key={last.id}>
-                      <td><Link to={projectUrl(last.repoUrl)} className="text-sm font-semibold text-accent hover:underline">{repoName(last.repoUrl)}</Link></td>
+                      <td><Link to={projectUrl(last.repoUrl)} className="text-sm font-semibold text-accent hover:underline">{repoName(last.repoUrl)}</Link>{last.settings.demo && <span className="ml-2"><DemoTag /></span>}</td>
                       <td>{done?.risk ? <Severity value={done.risk} /> : '—'}</td>
                       <td className="numeric">{done?.stats?.open ?? '—'}</td>
                       <td><span className="flex flex-wrap items-center gap-2"><Status value={last.status} /><span className="text-muted">{new Date(last.createdAt).toLocaleString()}</span></span></td>

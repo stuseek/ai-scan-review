@@ -3,7 +3,7 @@ import { stopScan, type Meta, type Scan } from '../api'
 import { useApi, useEvents, useNow } from '../hooks'
 import { Link } from '../router'
 import { agentRuns, scanRounds, type AgentRun } from '../runs'
-import { Crumbs, ErrorText, Severity, Status, clock, isRunning, money, projectUrl, repoName } from '../ui'
+import { Crumbs, DemoTag, ErrorText, Severity, Status, clock, isRunning, money, projectUrl, repoName } from '../ui'
 import { Agents } from './Agents'
 import { Findings } from './Findings'
 import { Overview } from './Overview'
@@ -46,6 +46,7 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pb-3">
         <h1 className="text-2xl font-semibold">Scan #{scan.number}</h1>
         <Status value={scan.status} />
+        {scan.settings.demo && <DemoTag />}
         {scan.status === 'reviewing' && (
           <button className="btn disabled:opacity-50" disabled={stopping} onClick={() => { setStopping(true); stopScan(id) }}>
             {stopping ? 'Finishing after this iteration…' : 'Finish early'}

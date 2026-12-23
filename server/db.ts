@@ -6,7 +6,7 @@ import type { Finding, Report, ScanSettings, ScanStats } from './types.js'
 
 const path = process.env.DB_PATH ?? 'data/scans.db'
 mkdirSync(dirname(path), { recursive: true })
-const db = new Database(path)
+export const db = new Database(path)
 db.pragma('journal_mode = WAL')
 db.exec(`
   CREATE TABLE IF NOT EXISTS scans (

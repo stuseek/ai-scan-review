@@ -5,12 +5,15 @@ import { resolve } from 'node:path'
 import { z } from 'zod'
 import { createScan, getEvents, getRunLog, getScan, isScanning, listRuns, listScans, updateScan, type Scan, type ScanEvent } from './db.js'
 import { bus } from './events.js'
+import { loadDemo } from './demo.js'
 import { createFix, openPullRequest, revalidate } from './fix.js'
 import { GITHUB_URL } from './github.js'
 import { meta } from './meta.js'
 import { rank } from './report.js'
 import { runScan, statsOf, stopScan } from './scan.js'
 import type { Finding } from './types.js'
+
+loadDemo()
 
 const app = Fastify({ logger: true })
 

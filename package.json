@@ -10,6 +10,7 @@
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node --env-file-if-exists=.env dist/server/index.js",
     "test": "vitest run",
+    "demo:save": "tsx scripts/save-demo.ts",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json"
   },
   "engines": {

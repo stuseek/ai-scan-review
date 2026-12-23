@@ -1,4 +1,5 @@
 import { extract } from 'tar'
+import { fetchRetry } from './http.js'
 
 export const GITHUB_URL = /^https:\/\/github\.com\/([\w-]+)\/(?!\.\.?(?:\.git)?\/?$)([\w.-]+?)(?:\.git)?\/?$/
 
@@ -11,7 +12,7 @@ const SKIP = /(^|\/)(node_modules|\.git|dist|build|coverage)\/|\.(png|jpe?g|gif|
 export async function github(path: string, body?: unknown) {
   const headers: Record<string, string> = { 'user-agent': 'ai-scan-review' }
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
-  const res = await fetch('https://api.github.com' + path, {
+  const res = await (body ? fetch : fetchRetry)('https://api.github.com' + path, {
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
     headers,

@@ -58,6 +58,8 @@ export const ErrorText = ({ children }: { children: ReactNode }) => (
   <p role="alert" className="border-l-2 border-failed-fg bg-failed-bg px-3 py-2 text-failed-fg">{children}</p>
 )
 
+export const DemoTag = () => <span title="A real scan, recorded earlier. It comes with the app." className="rounded-[2px] bg-queued-bg px-1.5 py-0.5 text-xs text-queued-fg">Recorded example</span>
+
 export const Crumbs = ({ items }: { items: { name: string; to?: string }[] }) => (
   <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap gap-2 text-[13px] text-muted">
     {items.map((c, i) => (
