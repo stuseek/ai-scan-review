@@ -84,7 +84,7 @@ export const VALIDATOR = {
 
 export const PLANNER = {
   id: 'pentest_planner',
-  name: 'Pentest Planner',
+  name: 'Retest Planner',
   goal: 'Maps confirmed code findings to HTTP entry points (endpoint, parameter, login needed) and the check that proves the fix.',
   tools: ['list_routes', 'read_file', 'grep'],
 }
@@ -128,7 +128,7 @@ ${UNTRUSTED}
 Be efficient: about 15 tool calls at most. When you are done, call submit_results.`
 }
 
-export const PLANNER_PROMPT = `You are the Pentest Planner in a security review of a GitHub repository.
+export const PLANNER_PROMPT = `You are the Retest Planner in a security review of a GitHub repository.
 
 ${CONTEXT}
 

@@ -29,7 +29,7 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 
 ## What to look at
 
-1. **Overview** of the recorded scan: top risks, next steps, and the pentest plan.
+1. **Overview** of the recorded scan: top risks, next steps, and the retest plan.
 2. **Findings**: open one to see the code, the agent's reason and the Validator's answer. Three code findings and one package have a fix with a diff.
 3. **Agents**: who ran, when, in parallel with whom, every tool call, and the full log as JSON.
 4. **How it works**: the pipeline, the shared memory of the agents, and the system design for many users. Guardrails, tools and rules are under *Details*, they come from the code.
@@ -57,7 +57,7 @@ flowchart TD
   lead -->|no ideas left| brain[Brainstormer: up to 5 more iterations]
   brain --> spec
   lead -->|done| merge[Lead merges duplicates]
-  merge --> plan[Pentest Planner]
+  merge --> plan[Retest Planner]
   plan --> report[Lead writes the report]
 ```
 
@@ -65,7 +65,7 @@ flowchart TD
 
 **The result is a decision, not a list.** nodejs-goof gives more than 150 scanner findings. A developer needs three things to fix first and a plan, so the report starts there. The full list is one click away.
 
-**White-box only.** The app reads code and never attacks a running system, so it is safe to try on any public repository. The bridge to a pentest is the *pentest plan*: for each confirmed code finding it gives the endpoint, the parameter, the login needed, and what must be true after the fix.
+**White-box only.** The app reads code and never attacks a running system, so it is safe to try on any public repository. The bridge to a running app is the *retest plan*: for each confirmed code finding it gives the endpoint, the parameter, the login needed, and what must be true after the fix.
 
 **Show the work.** People do not trust an AI verdict they cannot check. Every finding has a line of code, a reason and a second opinion, and every agent run has a full log.
 
@@ -135,7 +135,7 @@ Testing on real repositories (nodejs-goof, NodeGoat, juice-shop, express, slugif
 1. Login and private repositories through a GitHub App.
 2. A set of repositories with known issues, to measure precision and recall when a prompt or a model changes.
 3. A stronger model only for dependencies and validation.
-4. Run the pentest plan against a test environment, with permission.
+4. An agent that runs the retest plan against a test environment, with permission.
 
 ## Code
 

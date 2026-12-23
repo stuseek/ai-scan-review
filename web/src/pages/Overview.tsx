@@ -51,7 +51,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
       </div>
 
       {report.pentestPlan.length > 0 && (
-        <Section title="Pentest plan">
+        <Section title="Retest plan">
           <p className="mb-3 text-muted">Where to test each confirmed issue in the running app, and what must be true after the fix.</p>
           <div className="panel overflow-x-auto">
             <table className="reading min-w-[1000px] table-fixed">

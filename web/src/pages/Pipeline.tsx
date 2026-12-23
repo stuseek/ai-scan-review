@@ -29,7 +29,7 @@ export function Pipeline({ meta }: { meta: Meta }) {
   const scannerY = (i: number) => AXIS + (i - (meta.scanners.length - 1) / 2) * 34
   const after = [
     { name: 'Deduplicate', lead: true },
-    { name: 'Pentest plan' },
+    { name: 'Retest plan' },
     { name: 'Report', lead: true },
     { name: 'Fix', onClick: true },
     { name: 'Check', onClick: true },
@@ -37,7 +37,7 @@ export function Pipeline({ meta }: { meta: Meta }) {
   const afterX = (i: number) => 676 + i * 112
 
   return (
-    <Diagram width={1200} height={500} label="Rule scanners give findings to the Lead. Then a loop: the Lead gives tasks to specialists that work in parallel, repeated findings are dropped, the Validator checks the rest, and the Lead plans again. All of them use one shared memory. The Brainstormer helps when the Lead has no ideas. After the loop: merge duplicates, pentest plan, report. On request: fix, and check of the fix.">
+    <Diagram width={1200} height={500} label="Rule scanners give findings to the Lead. Then a loop: the Lead gives tasks to specialists that work in parallel, repeated findings are dropped, the Validator checks the rest, and the Lead plans again. All of them use one shared memory. The Brainstormer helps when the Lead has no ideas. After the loop: merge duplicates, retest plan, report. On request: fix, and check of the fix.">
       {/* before the loop */}
       {meta.scanners.map((s, i) => (
         <g key={s.id}>
