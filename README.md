@@ -97,7 +97,7 @@ flowchart TD
 
 **Refusals.** Claude has safeguards for security topics. My first prompts for the Lead and the Planner were declined. I changed them to say what this is, a defensive review by the owner, and to ask for expected behaviour and never for exploits. If an agent is still declined, the others go on. A real product should apply for Anthropic's Cyber Verification Program.
 
-**Fastify, SQLite, server-sent events.** One process and one file, no queue and no Redis. Every step is saved before it is sent, so a page reload or a lost connection shows the full history. For many users I would move scans to a queue with workers, open each repository in its own container, and use Postgres. The *System design* section in the app compares both.
+**Fastify, SQLite, server-sent events.** One process and one file, no queue and no Redis. Every step is saved before it is sent, so a page reload or a lost connection shows the full history. For many users I would move scans to a queue with workers, open each repository in its own container, and use Postgres, with the full agent logs in object storage. The *System design* section in the app compares both.
 
 **Nested packages are fixed without AI.** The app adds `overrides` to package.json and npm recalculates the lock file. If that does not remove the old version, the app says so.
 
