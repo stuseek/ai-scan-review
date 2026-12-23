@@ -31,7 +31,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
   }, [openId])
 
   const select = (key: 'severity' | 'category' | 'verdict' | 'source' | 'state', options: string[], label = (v: string) => v) => (
-    <select aria-label={key} className="field capitalize" value={filters[key]} onChange={(e) => change({ [key]: e.target.value })}>
+    <select aria-label={key} className="field min-w-0 capitalize" value={filters[key]} onChange={(e) => change({ [key]: e.target.value })}>
       <option value="">Any {key}</option>
       {options.map((o) => <option key={o} value={o}>{label(o)}</option>)}
     </select>
@@ -60,32 +60,50 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Search" type="search" placeholder="Search title or file" className="field w-60" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+        <input aria-label="Search" type="search" placeholder="Search title or file" className="field col-span-2 min-w-0 sm:w-64" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
         {select('severity', SEVERITIES)}
         {select('category', [...new Set(scan.findings.map((f) => f.category))])}
         {select('verdict', Object.keys(VERDICTS), (v) => VERDICTS[v])}
         {select('source', ['scanner', 'agent'])}
         {scan.number > 1 && select('state', ['new', 'known'])}
-        <span className="ml-auto text-muted">{matching.length} of {listed.length}</span>
+        <span className="ml-auto text-[13px] text-muted">{matching.length} of {listed.length}</span>
       </div>
-      <div className="panel overflow-x-auto">
+      <div className="panel overflow-clip">
         {pager}
-        <table className="w-full min-w-[1060px]">
-          <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Verdict</th><th>Found by</th><th>Actions</th></tr></thead>
+        <table className="findings table-fixed">
+          <thead className="max-lg:sr-only lg:sticky lg:top-0 lg:z-10">
+            <tr>
+              <th className="w-28">Severity</th>
+              <th>Finding <span className="ml-2 border-l border-line-strong pl-2 font-normal text-muted">Location</span></th>
+              <th className="w-28">Category</th>
+              <th className="w-36">Verdict</th>
+              <th className="w-[14%]">Found by</th>
+              <th className="w-48 text-right">Actions</th>
+            </tr>
+          </thead>
           <tbody>
             {shown.map((f) => (
               <Fragment key={f.id}>
-                <tr id={f.id} onClick={() => toggle(f.id)} className={`cursor-pointer ${open === f.id ? 'bg-selected' : 'hover:bg-hover'}`}>
+                <tr id={f.id} onClick={() => toggle(f.id)} className={`finding ${open === f.id ? 'selected' : ''}`}>
                   <td><Severity value={f.severity} /></td>
-                  <td><button aria-expanded={open === f.id} className="text-left font-medium"><span aria-hidden className={`mr-2 inline-block text-muted ${open === f.id ? 'rotate-90' : ''}`}>›</span>{f.title}</button>{duplicatesOf(f).length > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted">+{duplicatesOf(f).length} merged</span>}{scan.number > 1 && !f.known && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}</td>
-                  <td className="min-w-44 font-mono text-xs break-all">{f.file}{f.line ? ':' + f.line : ''}</td>
+                  <td className="finding-title">
+                    <button aria-expanded={open === f.id} className="relative text-left text-sm font-semibold text-fg">
+                      <span aria-hidden className={`absolute -left-4 text-base leading-5 text-muted ${open === f.id ? 'rotate-90' : ''}`}>›</span>
+                      {f.title}
+                    </button>
+                    {duplicatesOf(f).length > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted">+{duplicatesOf(f).length} merged</span>}
+                    {scan.number > 1 && !f.known && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}
+                    <div className="mt-0.5 font-mono text-xs text-muted">{f.file.split('/').map((part, i) => (
+                      <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>
+                    ))}{f.line ? ':' + f.line : ''}</div>
+                  </td>
                   <td>{f.category}</td>
-                  <td className="whitespace-nowrap">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? ', fix ready' : ''}</td>
-                  <td className="whitespace-nowrap">{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
-                  <td className="py-1.5!" onClick={(e) => e.stopPropagation()}>
+                  <td className="text-fg-2">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? ', fix ready' : ''}</td>
+                  <td>{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
+                  <td className="finding-actions" onClick={(e) => e.stopPropagation()}>
                     {scan.status === 'done' ? (
-                      <span className="flex gap-1 whitespace-nowrap">
+                      <span className="flex justify-end gap-1 whitespace-nowrap">
                         {f.verdict === 'false_positive'
                           ? <button className="btn" onClick={() => act(f.id, 'unmark')}>Not a false positive</button>
                           : <>
@@ -98,7 +116,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
                     ) : <span className="text-muted">After the scan</span>}
                   </td>
                 </tr>
-                {open === f.id && <tr><td colSpan={7} className="bg-inset">
+                {open === f.id && <tr><td colSpan={6} className="finding-detail">
                   <Details f={f} reviewer={agentName(f.reviewedBy)} duplicates={duplicatesOf(f)} />
                   {scan.status === 'done' && <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
                 </td></tr>}
@@ -133,7 +151,7 @@ const Details = ({ f, reviewer, duplicates }: { f: Finding; reviewer?: string; d
       <div>
         <b className="font-semibold">Also part of this finding:</b>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-fg-2">
-          {duplicates.map((d) => <li key={d.id}>{d.title} <code className="font-mono text-xs break-all">{d.file}{d.line ? ':' + d.line : ''}</code></li>)}
+          {duplicates.map((d) => <li key={d.id}>{d.title} <code className="font-mono text-xs">{d.file}{d.line ? ':' + d.line : ''}</code></li>)}
         </ul>
       </div>
     )}

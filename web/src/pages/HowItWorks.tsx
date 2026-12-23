@@ -35,11 +35,11 @@ export function HowItWorks({ theme }: { theme: string }) {
   )
 }
 
-const Code = ({ children }: { children: string }) => <code className="font-mono text-xs text-fg-2">{children}</code>
+const Code = ({ children }: { children: string }) => <code className="font-mono text-xs text-muted">{children}</code>
 
 const Table = ({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) => (
   <div className="panel overflow-x-auto">
-    <table className="w-full min-w-[640px]">
+    <table className={head.length === 2 ? "reading reference" : "reading rules min-w-[800px]"}>
       <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
     </table>

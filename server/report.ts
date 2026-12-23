@@ -17,7 +17,7 @@ export function basicReport(findings: Finding[]): Report {
   return {
     risk: ranked[0]?.severity ?? 'none',
     summary: ranked.length
-      ? `${ranked.length} issues found (${counts}). Ranked by rule severity only, no AI review.`
+      ? `${ranked.length} issues found (${counts}). Ranked by severity only, without a report from the agents.`
       : 'The rules found no issues.',
     topRisks: ranked.slice(0, 3).map((f) => ({
       findingId: f.id,

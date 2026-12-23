@@ -75,7 +75,7 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
         const message = err instanceof Error ? err.message : String(err)
         emit(id, 'pipeline', 'agents_failed', { message })
         report = basicReport(findings)
-        report.summary = `The lead agent stopped: ${message}. This report uses the specialists' verdicts without the lead's summary. ${report.summary}`
+        report.summary = `The AI review did not finish: ${message}. The list below has all findings, with the verdicts agents gave before that. ${report.summary}`
       }
     }
     updateScan(id, { status: 'done', findings, report, stats: statsOf(findings, fixed), finishedAt: new Date().toISOString() })

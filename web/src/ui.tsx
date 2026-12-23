@@ -12,7 +12,7 @@ const SEVERITY: Record<string, { bars: number; color: string }> = {
 export function Severity({ value }: { value: string }) {
   const { bars, color } = SEVERITY[value]
   return (
-    <span className={`inline-flex h-5 items-center gap-1.5 rounded-[2px] px-1.5 text-xs font-medium capitalize ${color}`}>
+    <span className={`severity inline-flex h-5 items-center gap-1.5 rounded-[2px] px-1.5 text-xs font-medium capitalize ${color}`}>
       <svg width="13" height="10" aria-hidden>
         {[1, 2, 3, 4].map((n) => (
           <rect key={n} x={(n - 1) * 3.5} y={10 - n * 2.5} width="2" height={n * 2.5} fill="currentColor" opacity={n <= bars ? 1 : 0.3} />
@@ -61,7 +61,7 @@ export const ErrorText = ({ children }: { children: ReactNode }) => (
 export const Crumbs = ({ items }: { items: { name: string; to?: string }[] }) => (
   <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap gap-2 text-[13px] text-muted">
     {items.map((c, i) => (
-      <span key={i} className="flex gap-2">
+      <span key={i} className="flex min-w-0 gap-2 wrap-anywhere">
         {i > 0 && <span aria-hidden>/</span>}
         {c.to ? <Link to={c.to} className="hover:text-fg hover:underline">{c.name}</Link> : c.name}
       </span>
@@ -83,7 +83,7 @@ export function usePages<T>(items: T[], defaultSize: number, start = 0) {
   const current = Math.min(page, pages - 1)
   const from = current * size
   const pager = items.length > defaultSize && (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-[13px] text-muted">
+    <nav aria-label="Pages" className="pager flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[13px] text-fg-2">
       <span className="flex items-center gap-3">
         {from + 1}–{Math.min(from + size, items.length)} of {items.length}
         <select aria-label="Rows per page" className="field" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>

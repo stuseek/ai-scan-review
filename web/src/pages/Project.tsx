@@ -59,20 +59,20 @@ export function ProjectPage({ name }: { name: string }) {
 
       <Section title="Scans">
         <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[760px]">
-            <thead><tr><th>Scan</th><th>Status</th><th>Risk</th><th>Open</th><th>New</th><th>Fixed</th><th>Iterations</th><th>Time</th><th>Cost</th><th>Started</th></tr></thead>
+          <table className="min-w-[940px] whitespace-nowrap">
+            <thead><tr><th>Scan</th><th>Status</th><th>Risk</th><th className="text-right">Open</th><th className="text-right">New</th><th className="text-right">Fixed</th><th className="text-right">Iterations</th><th className="text-right">Time</th><th className="text-right">Cost</th><th>Started</th></tr></thead>
             <tbody>
               {shown.map((s) => (
-                <tr key={s.id} className="hover:bg-hover">
-                  <td><Link to={'/scans/' + s.id} className="font-medium text-accent hover:underline">Scan #{s.number}</Link></td>
+                <tr key={s.id}>
+                  <td><Link to={'/scans/' + s.id} className="text-sm font-semibold text-accent hover:underline">Scan #{s.number}</Link></td>
                   <td><Status value={s.status} /></td>
                   <td>{s.risk ? <Severity value={s.risk} /> : '—'}</td>
-                  <td className="font-mono">{s.stats?.open ?? '—'}</td>
-                  <td className="font-mono">{s.number > 1 && s.stats ? s.stats.new : '—'}</td>
-                  <td className="font-mono">{s.number > 1 && s.stats ? s.stats.fixed : '—'}</td>
-                  <td className="whitespace-nowrap">{s.settings.rounds}</td>
-                  <td className="font-mono">{s.finishedAt ? clock(Date.parse(s.finishedAt) - Date.parse(s.createdAt)) : '—'}</td>
-                  <td className="font-mono">{s.cost ? money(s.cost) : '—'}</td>
+                  <td className="numeric">{s.stats?.open ?? '—'}</td>
+                  <td className="numeric">{s.number > 1 && s.stats ? s.stats.new : '—'}</td>
+                  <td className="numeric">{s.number > 1 && s.stats ? s.stats.fixed : '—'}</td>
+                  <td className="numeric">{s.settings.rounds}</td>
+                  <td className="numeric">{s.finishedAt ? clock(Date.parse(s.finishedAt) - Date.parse(s.createdAt)) : '—'}</td>
+                  <td className="numeric">{s.cost ? money(s.cost) : '—'}</td>
                   <td className="whitespace-nowrap text-muted">{new Date(s.createdAt).toLocaleString()}</td>
                 </tr>
               ))}

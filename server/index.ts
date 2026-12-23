@@ -19,8 +19,9 @@ app.addHook('onRequest', async (req, reply) => {
   if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return reply.code(415).send({ error: 'Send JSON' })
 })
 
+const USE_GITHUB = 'Use a public GitHub repo URL, like https://github.com/owner/repo'
 const NewScan = z.object({
-  repoUrl: z.string().trim().regex(GITHUB_URL, 'Use a public GitHub repo URL, like https://github.com/owner/repo')
+  repoUrl: z.string(USE_GITHUB).trim().regex(GITHUB_URL, USE_GITHUB)
     .transform((url) => url.replace(/(\.git)?\/?$/, '')),
   rounds: z.int().min(1).max(50).default(3),
 })
@@ -72,6 +73,7 @@ app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/sc
     await action(scan, finding, req.body)
     return { ok: true }
   } catch (err) {
+    if (err instanceof z.ZodError) return reply.code(400).send({ error: err.issues[0].message })
     return reply.code(502).send({ error: (err as Error).message })
   }
 })
@@ -89,6 +91,7 @@ app.get<{ Params: { runId: string } }>('/api/runs/:runId/log', async (req, reply
 // After a reconnect the browser sends Last-Event-ID, and we continue from there.
 app.get<{ Params: { id: string } }>('/api/scans/:id/events', (req, reply) => {
   const { id } = req.params
+  if (!getScan(id)) return reply.code(404).send({ error: 'Scan not found' })
   reply.hijack()
   reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
   const send = (e: ScanEvent) => reply.raw.write(`id: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`)
@@ -108,4 +111,5 @@ if (existsSync(web)) {
   })
 }
 
-await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' })
+// There is no login, so only this computer can connect. Docker sets HOST and publishes the port on 127.0.0.1.
+await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '127.0.0.1' })

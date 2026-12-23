@@ -15,7 +15,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
   const findingUrl = (id: string) => `/scans/${scan.id}?tab=findings&finding=${id}`
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 wrap-anywhere">
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-8">
           <Section title="Summary">
@@ -54,14 +54,14 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
         <Section title="Pentest plan">
           <p className="mb-3 text-muted">Where to test each confirmed issue in the running app, and what must be true after the fix.</p>
           <div className="panel overflow-x-auto">
-            <table className="w-full min-w-[800px]">
-              <thead><tr><th>Endpoint</th><th>Parameter</th><th>Login</th><th>Check after the fix</th><th>Finding</th></tr></thead>
+            <table className="reading min-w-[1000px] table-fixed">
+              <thead><tr><th className="w-[14%]">Endpoint</th><th className="w-[17%]">Parameter</th><th className="w-[11%]">Login</th><th className="w-[36%]">Check after the fix</th><th>Finding</th></tr></thead>
               <tbody>
                 {plan.shown.map((p, i) => (
                   <tr key={i}>
-                    <td className="font-mono text-xs">{p.endpoint}</td>
-                    <td className="font-mono text-xs">{p.parameter}</td>
-                    <td>{p.auth}</td>
+                    <td className="font-mono text-xs leading-5 font-medium text-fg">{p.endpoint}</td>
+                    <td className="font-mono text-xs leading-5">{p.parameter}</td>
+                    <td className="text-muted">{p.auth}</td>
                     <td className="text-fg-2">{p.check}</td>
                     <td><Link to={findingUrl(p.findingId)} className="text-accent hover:underline">{finding(p.findingId)?.title}</Link></td>
                   </tr>

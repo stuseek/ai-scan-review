@@ -11,7 +11,7 @@ import { FIXER, FIXER_PROMPT, VERIFIER, VERIFIER_PROMPT } from './agents/roster.
 import { repoTools } from './agents/tools.js'
 import { getFix, saveFix, updateFinding, type Scan } from './db.js'
 import { downloadRepo, github, repoPath } from './github.js'
-import { scanDependencies } from './scanners/deps.js'
+import { readPackages, scanDependencies } from './scanners/deps.js'
 import { isBreaking, overridePackage } from './override.js'
 import { listFiles } from './scanners/files.js'
 import { maskSecrets } from './scanners/secrets.js'
@@ -161,6 +161,14 @@ export function createFix(scan: Scan, f: Finding) {
       if ((result.verdict !== 'fixed' || result.breaksCode) && attempt < ATTEMPTS) {
         feedback = `Your first change is already in the files, but the check found a problem. ${result.reason}\nYour change so far:\n${maskSecrets(diff)}`
         continue
+      }
+      if (f.package) {
+        const { name, version } = f.package
+        const now = (await readPackages(dir)).packages.find((p) => p.name === name)
+        if (now && isBreaking(version, now.version)) {
+          result.breaksCode = true
+          result.reason += ` ${now.version} is a big step from ${version}: read its changelog and test every place that uses ${name}.`
+        }
       }
       saveFix(scan.id, f.id, { baseCommit, files: changed })
       updateFinding(scan.id, f.id, { patch: { summary, diff: maskSecrets(diff), check: result } })

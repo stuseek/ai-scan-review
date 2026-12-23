@@ -23,19 +23,19 @@ export function Home() {
         <div className="panel overflow-x-auto">
           {scans.data && !projects.length && <Empty>No projects yet. Scan a repository above to add one.</Empty>}
           {!!projects.length && (
-            <table className="w-full">
-              <thead><tr><th>Project</th><th>Risk</th><th>Open findings</th><th>Last scan</th><th>Scans</th></tr></thead>
+            <table className="min-w-[720px]">
+              <thead><tr><th>Project</th><th>Risk</th><th className="text-right">Open findings</th><th>Last scan</th><th className="text-right">Scans</th></tr></thead>
               <tbody>
                 {shown.map((list) => {
                   const last = list[0]
                   const done = list.find((s) => s.status === 'done')
                   return (
-                    <tr key={last.id} className="hover:bg-hover">
-                      <td><Link to={projectUrl(last.repoUrl)} className="font-medium text-accent hover:underline">{repoName(last.repoUrl)}</Link></td>
+                    <tr key={last.id}>
+                      <td><Link to={projectUrl(last.repoUrl)} className="text-sm font-semibold text-accent hover:underline">{repoName(last.repoUrl)}</Link></td>
                       <td>{done?.risk ? <Severity value={done.risk} /> : '—'}</td>
-                      <td className="font-mono">{done?.stats?.open ?? '—'}</td>
+                      <td className="numeric">{done?.stats?.open ?? '—'}</td>
                       <td><span className="flex flex-wrap items-center gap-2"><Status value={last.status} /><span className="text-muted">{new Date(last.createdAt).toLocaleString()}</span></span></td>
-                      <td>{plural(list.length, 'scan')}</td>
+                      <td className="text-right whitespace-nowrap">{plural(list.length, 'scan')}</td>
                     </tr>
                   )
                 })}

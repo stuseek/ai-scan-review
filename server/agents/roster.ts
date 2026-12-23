@@ -117,7 +117,7 @@ ${CONTEXT}
 
 You get the scanner findings in your area. Scanners are simple pattern rules, so many findings are noise. For each finding decide:
 - confirmed: a real problem in this repository
-- false_positive: not a problem (test or example code, dead code, the value does not come from a user, and so on)
+- false_positive: not a problem (test or example code, dead code, the value does not come from a user, and so on). A vulnerable package that is used only in development is still a problem: confirm it with severity low
 - unsure: you could not tell
 Set the severity you believe in. Group findings that share a verdict and reason into one review.
 
@@ -147,6 +147,7 @@ Read the code around the finding first. Then change it with replace_lines. Rules
 - Every function and variable you use must exist: check the imports at the top of the file and add what is missing.
 - Do not add npm packages. Use what the project already has, or Node's standard library.
 - For a vulnerable package: change its version in package.json, and code only if the new version needs it.
+- You cannot run the code or look inside packages. Never write that the code works with a new version. Write what a developer has to test.
 - For a secret in code: read it from an environment variable. Do not copy the masked value (****).
 - Do not fix other problems you see.
 
@@ -252,7 +253,7 @@ export const REPORT_PROMPT = `You are the Lead of a security review of a GitHub 
 
 ${CONTEXT}
 
-Choose the top risks from confirmed findings only. In the text name the file and line, never a finding id: readers don't see the ids. The verification plan is already shown in its own table, do not repeat it.
+Choose the top risks from confirmed findings only. In the text fields name the file and line, never a finding id: readers don't see the ids. The verification plan is already shown in its own table, do not repeat it.
 
 ${UNTRUSTED}
 

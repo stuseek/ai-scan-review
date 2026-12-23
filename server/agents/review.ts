@@ -51,8 +51,11 @@ const submitResults = z.strictObject({
   })),
 })
 
-const submitValidation = z.strictObject({
-  reviews: z.array(z.strictObject({ finding_id: z.string(), verdict, severity, reason: z.string() })),
+// The API makes the model pick one of these ids, so an answer never points to a finding that does not exist.
+const idOf = (list: Finding[]) => (list.length ? z.enum(list.map((f) => f.id)) : z.string())
+
+const submitValidation = (issues: Finding[]) => z.strictObject({
+  reviews: z.array(z.strictObject({ finding_id: idOf(issues), verdict, severity, reason: z.string() })),
 })
 
 const saveNotes = z.strictObject({ checked: z.array(z.string()), leads: z.array(z.string()) })
@@ -65,9 +68,9 @@ const mergeDuplicates = z.strictObject({
   })),
 })
 
-const submitPlan = z.strictObject({
+const submitPlan = (testable: Finding[]) => z.strictObject({
   steps: z.array(z.strictObject({
-    finding_id: z.string(),
+    finding_id: idOf(testable),
     endpoint: z.string().describe('METHOD /path'),
     parameter: z.string().describe('The request field that carries user input, e.g. "body.password"'),
     auth: z.enum(['none', 'logged-in user', 'admin']),
@@ -75,10 +78,10 @@ const submitPlan = z.strictObject({
   })),
 })
 
-const submitReport = z.strictObject({
+const submitReport = (confirmed: Finding[]) => z.strictObject({
   summary: z.string().describe('3-5 plain sentences for a developer: the overall state and what matters'),
   top_risks: z
-    .array(z.strictObject({ finding_id: z.string(), why: z.string().describe('Why it matters in this repo'), fix: z.string() }))
+    .array(z.strictObject({ finding_id: idOf(confirmed), why: z.string().describe('Why it matters in this repo'), fix: z.string() }))
     .describe('The 3 things to fix first, confirmed findings only'),
   next_steps: z.array(z.string()).describe('Ordered action plan, 3-6 items'),
 })
@@ -211,7 +214,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
   // Marks each issue as confirmed, false positive or unsure. Issues it skips stay "unsure".
   async function validate(issues: Finding[]) {
     const label = runs[VALIDATOR.id] ? `${VALIDATOR.id} #${runs[VALIDATOR.id] + 1}` : VALIDATOR.id
-    const { reviews } = await run(VALIDATOR, VALIDATOR_PROMPT, `Issues to check: ${issues.length}\n\n${issues.map(describe).join('\n\n')}`, ['submit_validation', submitValidation], label)
+    const { reviews } = await run(VALIDATOR, VALIDATOR_PROMPT, `Issues to check: ${issues.length}\n\n${issues.map(describe).join('\n\n')}`, ['submit_validation', submitValidation(issues)], label)
     const verdicts = { confirmed: 0, false_positive: 0, unsure: 0 }
     for (const r of reviews) {
       const f = issues.find((f) => f.id === r.finding_id)
@@ -320,9 +323,10 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
 
   const testable = confirmed.filter((f) => f.category === 'code').slice(0, 25)
   const plan = testable.length
-    ? await run(PLANNER, PLANNER_PROMPT, `Confirmed findings:\n${testable.map(describe).join('\n')}`, ['submit_plan', submitPlan]).catch(() => ({ steps: [] }))
+    ? await run(PLANNER, PLANNER_PROMPT, `Confirmed findings:\n${testable.map(describe).join('\n')}`, ['submit_plan', submitPlan(testable)]).catch(() => ({ steps: [] }))
     : { steps: [] }
 
+  const top = confirmed.slice(0, 40)
   const counts = (list: Finding[]) => SEVERITIES.map((s) => `${list.filter((f) => f.severity === s).length} ${s}`).join(', ')
   const result = await run(
     { id: LEAD.id, tools: [] },
@@ -331,9 +335,9 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
       'Write the report.',
       inventory,
       `Confirmed findings: ${confirmed.length} (${counts(confirmed)}). Not sure: ${rank(findings).filter((f) => f.verdict === 'unsure').length}. False positives: ${findings.filter((f) => f.verdict === 'false_positive').length}.`,
-      'Most severe confirmed findings:\n' + confirmed.slice(0, 40).map((f) => line(f) + (f.reason ? ' | ' + f.reason.slice(0, 300) : '')).join('\n'),
+      'Most severe confirmed findings:\n' + top.map((f) => line(f) + (f.reason ? ' | ' + f.reason.slice(0, 300) : '')).join('\n'),
     ].join('\n\n'),
-    ['submit_report', submitReport],
+    ['submit_report', submitReport(top)],
     'lead report',
   )
 
