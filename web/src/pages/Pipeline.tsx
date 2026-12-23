@@ -39,12 +39,8 @@ export function Pipeline({ meta }: { meta: Meta }) {
   return (
     <Diagram width={1200} height={500} label="Rule scanners give findings to the Lead. Then a loop: the Lead gives tasks to specialists that work in parallel, repeated findings are dropped, the Validator checks the rest, and the Lead plans again. All of them use one shared memory. The Brainstormer helps when the Lead has no ideas. After the loop: merge duplicates, retest plan, report. On request: fix, and check of the fix.">
       {/* before the loop */}
-      {meta.scanners.map((s, i) => (
-        <g key={s.id}>
-          <Rule x={175} y={scannerY(i)} size={24} />
-          <Label x={152} y={scannerY(i) + 5} anchor="end" quiet>{s.name}</Label>
-        </g>
-      ))}
+      {meta.scanners.map((s, i) => <Rule key={s.id} x={175} y={scannerY(i)} size={24} />)}
+      <Label x={150} y={AXIS + 5} anchor="end">Scanners</Label>
       <Arrow d={`M197 ${AXIS} H${LEAD - 50}`} />
 
       {/* the loop */}
