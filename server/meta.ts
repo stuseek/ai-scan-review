@@ -42,10 +42,10 @@ export function meta() {
     ],
     agentStats: agentStats(),
     scanners: [
-      { id: 'dependencies', name: 'Dependencies', how: 'Reads package-lock.json (or package.json) and asks OSV.dev for known advisories of each package version.' },
-      { id: 'secrets', name: 'Secrets', how: 'Regex rules for keys and tokens. Values are masked to the first 4 characters.' },
-      { id: 'code', name: 'Code', how: 'Line rules for dangerous calls in JS/TS: injection, eval, weak crypto and more.' },
-      { id: 'ci', name: 'CI & Docker', how: 'Rules for GitHub Actions workflows and Dockerfiles.' },
+      { id: 'dependencies', name: 'OSV.dev packages', how: 'Reads package-lock.json (or package.json) and asks OSV.dev for known advisories of each package version.' },
+      { id: 'secrets', name: 'Secret patterns', how: 'Regex rules for keys and tokens. Values are masked to the first 4 characters.' },
+      { id: 'code', name: 'Code rules', how: 'Line rules for dangerous calls in JS/TS: injection, eval, weak crypto and more.' },
+      { id: 'ci', name: 'CI & Docker rules', how: 'Rules for GitHub Actions workflows and Dockerfiles.' },
     ],
     tools,
     rules: [
