@@ -71,7 +71,7 @@ export function meta() {
       { name: 'Fix', detail: 'Made in a temporary copy. You open the pull request.' },
       { name: 'npm', detail: 'Only recalculates the lock file. No scripts, no .npmrc of the repository.' },
       { name: 'Agent limits', detail: `${MAX_STEPS} model calls per run, ${MAX_LINES} lines per read.` },
-      { name: 'Scan limits', detail: `${MAX_TASKS} tasks per iteration (the first can have more), up to ${BRAINSTORM_ROUNDS} extra iterations by the Brainstormer.` },
+      { name: 'Scan limits', detail: `${MAX_TASKS} tasks per iteration (the first can have more), then 1 to ${BRAINSTORM_ROUNDS} iterations by the Brainstormer.` },
       { name: 'Download limits', detail: `Files over ${MAX_FILE / 1024 / 1024} MB are skipped, repositories over ${MAX_TOTAL / 1024 / 1024} MB are refused.` },
       { name: 'Agent failure', detail: 'The others go on.' },
       { name: 'Logs', detail: 'Every run is saved in full.' },

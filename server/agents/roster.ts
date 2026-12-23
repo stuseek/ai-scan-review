@@ -71,7 +71,7 @@ export const LEAD = {
 export const BRAINSTORMER = {
   id: 'brainstormer',
   name: 'Brainstormer',
-  goal: 'Joins when the Lead has no ideas left. Looks for attack ideas nobody has tried yet: business logic, unusual entry points, chains of small issues.',
+  goal: 'Works after the Lead. Looks for attack ideas nobody has tried yet: business logic, unusual entry points, chains of small issues.',
   tools: ['list_routes', 'list_files', 'grep', 'read_file'],
 }
 
@@ -190,7 +190,7 @@ ${UNTRUSTED}
 
 Call plan_iteration with your plan.`
 
-export const BRAINSTORMER_PROMPT = `You are the Brainstormer in a security review of a GitHub repository. The Lead has no ideas left. Find directions that nobody has tried.
+export const BRAINSTORMER_PROMPT = `You are the Brainstormer in a security review of a GitHub repository. The Lead has finished its iterations. Find directions that nobody has tried.
 
 ${CONTEXT}
 

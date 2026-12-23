@@ -55,7 +55,7 @@ export function AgentGraph({ agents, runs, now, selected, onSelect }: Props) {
               className={`absolute flex flex-col justify-between rounded-md border bg-raised p-2.5 text-left text-xs ${selected.agent === a.id ? 'border-accent outline-1 outline-accent' : 'border-line'} ${last ? 'hover:bg-hover' : 'opacity-60'}`}
               style={{ left: x, top: y, width: W, height: H }}>
               <span className="flex w-full items-center justify-between text-[13px] font-semibold">{a.name}<StatusIcon status={last?.status ?? 'queued'} /></span>
-              <span className="text-fg-2">{last ? work(own) : (a.role === 'brainstormer' ? 'Not needed yet' : 'Not started')}</span>
+              <span className="text-fg-2">{last ? work(own) : 'Not started'}</span>
               <span className="flex w-full justify-between font-mono text-muted">
                 {last && <><span>{money(own.reduce((sum, r) => sum + r.cost, 0))}{own.length > 1 && ` ×${own.length}`}</span><span>{clock(own.reduce((ms, r) => ms + duration(r, now), 0))}</span></>}
               </span>

@@ -79,11 +79,11 @@ const submitPlan = (testable: Finding[]) => z.strictObject({
 })
 
 const submitReport = (confirmed: Finding[]) => z.strictObject({
-  summary: z.string().describe('3-5 plain sentences for a developer: the overall state and what matters'),
+  summary: z.string().describe('At most 2 short sentences: the overall state and the worst problem. No counts, they are shown next to it'),
   top_risks: z
-    .array(z.strictObject({ finding_id: idOf(confirmed), why: z.string().describe('Why it matters in this repo'), fix: z.string() }))
+    .array(z.strictObject({ finding_id: idOf(confirmed), why: z.string().describe('One sentence: what an attacker can do and where'), fix: z.string().describe('One sentence') }))
     .describe('The 3 things to fix first, confirmed findings only'),
-  next_steps: z.array(z.string()).describe('Ordered action plan, 3-6 items'),
+  next_steps: z.array(z.string()).describe('Ordered action plan, 3-5 items, one short sentence each. Do not repeat the fixes of the top risks'),
 })
 
 type Task = z.infer<typeof planIteration>['tasks'][number]
@@ -305,14 +305,14 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     if (exhausted) break
   }
 
-  // the lead is out of ideas: extra iterations with the brainstormer, until it has none either
-  for (let extra = 0; exhausted && extra < BRAINSTORM_ROUNDS && !stopped(); extra++) {
-    const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, await brief()].join('\n\n'), ['submit_ideas', submitIdeas])
+  // the brainstormer always gets one iteration, and more when the lead is out of ideas, until it has none either
+  for (let extra = 0; extra < (exhausted ? BRAINSTORM_ROUNDS : 1) && !stopped(); extra++) {
+    const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, await brief()].join('\n\n'), ['submit_ideas', submitIdeas]).catch(() => ({ ideas: [] }))
     if (!ideas.length) {
       emit(scanId, 'pipeline', 'exhausted', { reason: 'The Brainstormer has no new ideas either.' })
       break
     }
-    await runIteration(++round, 'brainstormer', 'New ideas after the lead ran out of them.', ideas.slice(0, MAX_TASKS).map((i) => ({ agent: i.agent, task: i.idea, finding_ids: [] })))
+    await runIteration(++round, 'brainstormer', 'New ideas from the Brainstormer.', ideas.slice(0, MAX_TASKS).map((i) => ({ agent: i.agent, task: i.idea, finding_ids: [] })))
   }
   if (stopped()) emit(scanId, 'pipeline', 'stopped', {})
 

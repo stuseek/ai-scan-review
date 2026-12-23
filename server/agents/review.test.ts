@@ -24,6 +24,7 @@ let dir: string
 
 beforeEach(async () => {
   started.length = 0
+  answers.brainstormer = [{ ideas: [] }]
   dir = await mkdtemp(join(tmpdir(), 'review-'))
   await writeFile(join(dir, 'a.js'), 'run(x)\n')
 })
@@ -49,6 +50,17 @@ it('calls the brainstormer when the lead has no ideas, until it has none either'
   expect(findings).toHaveLength(1) // the made up line is dropped
   expect(findings[0].verdict).toBe('unsure') // the validator did not answer for it
   expect(started[4].prompt).toContain('Check routes') // the brainstormer sees what was tried
+})
+
+it('gives the brainstormer one iteration when the lead used all of its own', async () => {
+  const idea = { ideas: [{ agent: 'auth', idea: 'Look at the order of steps' }] }
+  answers.lead = [{ reason: 'start', exhausted: false, tasks: [{ agent: 'auth', task: 'Check routes', finding_ids: [] }] }]
+  answers.auth = [nothing, nothing]
+  answers.brainstormer = [idea, idea]
+  answers['lead report'] = [report]
+
+  await review([], 1)
+  expect(started.map((s) => s.label)).toEqual(['lead', 'auth', 'brainstormer', 'auth #2', 'lead report'])
 })
 
 it('never changes the verdict of the user', async () => {
