@@ -35,7 +35,7 @@ export function App() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-16 lg:px-8">
-        {scanId ? <ScanPage key={scanId} id={scanId} url={url} /> : project ? <ProjectPage key={project} name={project} /> : url.pathname === '/agents' ? <AgentsPage /> : url.pathname === '/how' ? <HowItWorks theme={theme} /> : <Home />}
+        {scanId ? <ScanPage key={scanId} id={scanId} url={url} /> : project ? <ProjectPage key={project} name={project} /> : url.pathname === '/agents' ? <AgentsPage /> : url.pathname === '/how' ? <HowItWorks /> : <Home />}
       </main>
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-5 text-xs text-muted lg:px-8">

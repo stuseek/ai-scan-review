@@ -55,7 +55,7 @@ export function meta() {
     ],
     context: [
       { name: 'Fresh start', detail: 'Every agent run is a new conversation. Agents never see the messages of other agents.' },
-      { name: 'Shared memory', detail: 'The scan keeps one memory: findings, verdicts, files already read, finished tasks. A specialist gets only what is known in its area. The Lead and the Brainstormer also get the history.' },
+      { name: 'Shared memory', detail: 'The scan keeps one memory: findings, verdicts, files already read, finished tasks. A specialist gets the findings of its area and the code issues that are already known. The Lead and the Brainstormer get everything, with the history of tasks.' },
       { name: 'Facts stay in full', detail: 'Every finding, every refuted claim with its reason, and every mark of yours is always in the brief. They are never summarized by a model.' },
       { name: 'Old history is shortened', detail: `When the task history is over ${COMPACT_OVER / 1000}K tokens, the Lead rewrites older tasks as notes: what was checked where, and which leads are open. The last ${KEEP_TASKS} tasks stay in full. This keeps a scan with 50 iterations from going in circles.` },
       { name: 'Old results are dropped', detail: `When a conversation grows over ${CONTEXT_LIMIT / 1000}K tokens, the API removes the oldest tool results and keeps the last 4. The agent can read a file again.` },

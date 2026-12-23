@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Meta } from '../api'
 import { useApi } from '../hooks'
 import { Link } from '../router'
@@ -6,7 +6,7 @@ import { ErrorText, Section, Severity } from '../ui'
 import { Pipeline } from './Pipeline'
 import { SystemDesign } from './SystemDesign'
 
-export function HowItWorks({ theme }: { theme: string }) {
+export function HowItWorks() {
   const { data: meta, error } = useApi<Meta>('/meta')
   const [search, setSearch] = useState('')
   if (error) return <ErrorText>{error}</ErrorText>
@@ -23,7 +23,13 @@ export function HowItWorks({ theme }: { theme: string }) {
         </p>
       </div>
       <Section title="Pipeline"><Pipeline meta={meta} /></Section>
-      <Section title="One iteration"><Diagram code={ITERATION} theme={theme} /></Section>
+      <Section title="How agents work together">
+        <p className="mb-3 max-w-[80ch] text-fg-2">
+          Agents do not talk to each other. A scan has one shared memory: the app gives each agent the part it needs and saves the answer back.
+          Specialists of one iteration work at the same time, so they see each other's results in the next one.
+        </p>
+        <Table head={['Agent', 'Gets', 'Gives back']} rows={AGENTS.map(([agent, gets, gives]) => [<b className="font-semibold">{agent}</b>, gets, gives])} />
+      </Section>
       <Section title="Context management"><Table head={['Rule', 'What it means']} rows={meta.context.map((c) => [<b className="font-semibold">{c.name}</b>, c.detail])} /></Section>
       <Section title="Guardrails"><Table head={['Guardrail', 'What it means']} rows={meta.guardrails.map((g) => [<b className="font-semibold">{g.name}</b>, g.detail])} /></Section>
       <Section title="Agent tools"><Table head={['Tool', 'What it does']} rows={meta.tools.map((t) => [<Code>{t.name}</Code>, t.description])} /></Section>
@@ -48,46 +54,9 @@ export const Table = ({ head, rows }: { head: string[]; rows: React.ReactNode[][
   </div>
 )
 
-const ITERATION = `sequenceDiagram
-  participant L as Lead or Brainstormer
-  participant M as Shared memory
-  participant S as Specialists
-  participant T as Read-only tools
-  participant V as Validator
-  M->>L: findings, verdicts, finished tasks
-  L->>S: up to 5 tasks, all at once
-  loop until each one submits results
-    S->>T: read_file, grep, list_routes
-    T-->>S: code with secrets masked
-  end
-  S->>V: new issues whose line really exists
-  V->>T: reads the code again
-  V->>M: confirmed, refuted or unsure
-  M->>L: next iteration`
-
-function Diagram({ code, theme }: { code: string; theme: string }) {
-  const [svg, setSvg] = useState('')
-  useEffect(() => {
-    let current = true
-    async function draw() {
-      const { default: mermaid } = await import('mermaid') // big library, loaded only on this page
-      const color = (name: string) => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim()
-      mermaid.initialize({
-        startOnLoad: false,
-        sequence: { mirrorActors: false },
-        theme: 'base',
-        themeVariables: {
-          darkMode: theme === 'dark', fontFamily: 'IBM Plex Sans', fontSize: '14px', background: color('surface'),
-          primaryColor: color('raised'), primaryTextColor: color('fg'), primaryBorderColor: color('line-strong'), lineColor: color('line-strong'),
-          clusterBkg: color('inset'), clusterBorder: color('line'), edgeLabelBackground: color('surface'), textColor: color('fg'),
-          signalColor: color('fg-2'), signalTextColor: color('fg'), labelBoxBkgColor: color('raised'), labelTextColor: color('fg'), loopTextColor: color('fg'),
-        },
-      })
-      const result = await mermaid.render('diagram-' + Math.random().toString(36).slice(2), code)
-      if (current) setSvg(result.svg)
-    }
-    draw()
-    return () => { current = false }
-  }, [code, theme])
-  return <div className="panel flex min-h-40 justify-center overflow-x-auto p-4 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-}
+const AGENTS = [
+  ['Lead', 'Everything: findings, verdicts, files already read, finished tasks', 'Tasks for the next iteration'],
+  ['Specialists', 'Their task, the findings to review, and the code issues that are already known', 'Verdicts and new issues. Each new issue has the exact line, and the app checks that it exists'],
+  ['Validator', 'Only the new issues. It reads the code again and tries to prove them wrong', 'Confirmed, false positive or unsure, with a reason'],
+  ['Brainstormer', 'The same as the Lead. It takes over when the Lead has no ideas left', 'New tasks, until it has no ideas either or the limit is reached'],
+]
