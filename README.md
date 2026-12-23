@@ -23,7 +23,7 @@ cp .env.example .env    # then add ANTHROPIC_API_KEY
 docker compose up --build
 ```
 
-The recorded scan took 11.6 minutes and cost $0.15. One iteration on a small repository takes 1-2 minutes.
+The recorded scan took 11.6 minutes and cost $0.16 together with the fixes. One iteration on a small repository takes 1-2 minutes.
 
 Without Docker (Node 22): `npm install && npm run dev`, then open http://localhost:5173. Tests: `npm test`.
 
@@ -34,6 +34,10 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 3. **Agents**: who ran, when, in parallel with whom, every tool call, and the full log as JSON.
 4. **How it works**: pipeline, rules, limits and guardrails. This page is built from the code, so it is always up to date.
 5. With a key, start a scan and watch it live. Then rescan the same project: known findings and your marks stay.
+
+| Agents at work | A finding with a proposed fix |
+|---|---|
+| ![Agents](docs/agents.png) | ![Fix](docs/fix.png) |
 
 ## How a scan works
 
