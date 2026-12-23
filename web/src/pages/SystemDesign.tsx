@@ -17,7 +17,7 @@ export const SystemDesign = () => (
 
     {/* one cell is one scan */}
     {[0, 1, 2, 3, 4].map((i) => (
-      <rect key={i} x={439 + i * 40} y={MIDDLE - 22} width="34" height="44" rx="3" className="beat fill-surface stroke-accent stroke-2" style={{ animationDelay: `${i * 0.8}s` }} />
+      <rect key={i} x={439 + i * 40} y={MIDDLE - 22} width="34" height="44" rx="3" className="fill-surface stroke-accent stroke-2" />
     ))}
     <Label x={536} y={MIDDLE + 48}>Queue</Label>
 

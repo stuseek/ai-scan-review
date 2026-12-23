@@ -13,13 +13,13 @@ const Arc = ({ from, to }: { from: number; to: number }) => {
   return <Arrow d={`M${a.x} ${a.y} A${RING} ${RING} 0 0 1 ${b.x} ${b.y}`} />
 }
 
-// An agent. The Lead is filled. With "step" it lights up in turn, the same step means the same time.
-const Agent = ({ x, y, r = 22, lead, step }: { x: number; y: number; r?: number; lead?: boolean; step?: number }) => (
-  <circle cx={x} cy={y} r={r} className={`stroke-accent stroke-2 ${lead ? 'fill-accent' : 'fill-surface'} ${step === undefined ? '' : 'beat'}`} style={{ animationDelay: `${step}s` }} />
+// An agent. The Lead is filled.
+const Agent = ({ x, y, r = 22, lead }: { x: number; y: number; r?: number; lead?: boolean }) => (
+  <circle cx={x} cy={y} r={r} className={`stroke-accent stroke-2 ${lead ? 'fill-accent' : 'fill-surface'}`} />
 )
 
-const Rule = ({ x, y, size, step }: { x: number; y: number; size: number; step?: number }) => (
-  <rect x={x - size / 2} y={y - size / 2} width={size} height={size} rx="3" className={`fill-surface stroke-fg-2 stroke-2 ${step === undefined ? '' : 'beat'}`} style={{ animationDelay: `${step}s` }} />
+const Rule = ({ x, y, size }: { x: number; y: number; size: number }) => (
+  <rect x={x - size / 2} y={y - size / 2} width={size} height={size} rx="3" className="fill-surface stroke-fg-2 stroke-2" />
 )
 
 // Scanners and specialists come from /api/meta, so a new one appears here by itself.
@@ -59,15 +59,15 @@ export function Pipeline({ meta }: { meta: Meta }) {
         const { x, y } = onRing(58 + i * gap)
         return (
           <g key={a.id}>
-            <Agent x={x} y={y} r={14} step={1} />
+            <Agent x={x} y={y} r={14} />
             <Label x={x + 24} y={y + 5} anchor="start" quiet>{a.name}</Label>
           </g>
         )
       })}
       <Label x={LEAD + RING} y={MIDDLE + 126} anchor="start">AI specialists</Label>
-      <Rule x={LEAD} y={MIDDLE + RING} size={34} step={2} />
+      <Rule x={LEAD} y={MIDDLE + RING} size={34} />
       <Label x={LEAD} y={MIDDLE + RING + 40}>Drop repeats</Label>
-      <Agent x={LEAD - RING} y={MIDDLE} step={3} />
+      <Agent x={LEAD - RING} y={MIDDLE} />
       <Label x={LEAD - RING - 34} y={MIDDLE + 5} anchor="end">Validator</Label>
 
       {/* everybody uses the memory */}

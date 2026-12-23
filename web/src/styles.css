@@ -131,8 +131,3 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .animate-spin { animation: none; } }
-
-/* Diagrams: a shape lights up in its turn. */
-@keyframes beat { 0%, 18% { fill: color-mix(in srgb, var(--accent) 45%, var(--surface)); } 26%, 100% { fill: var(--surface); } }
-.beat { animation: beat 4s infinite backwards; }
-@media (prefers-reduced-motion: reduce) { .beat { animation: none; } }
