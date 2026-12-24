@@ -88,7 +88,7 @@ Check after the fix: **fixed**. bson@0.4.23 is not used any more. 1.1.4 is a big
 <details>
 <summary>lodash@4.17.4 has 9 known vulnerabilities (package-lock.json)</summary>
 
-Upgraded lodash from 4.17.4 to 4.18.1 in package.json, both as the direct production dependency and in the "overrides" block so the nested lodash 4.17.10 copy is unified to the same version. This addresses the nine listed advisories (ReDoS, command injection, prototype pollution, and the newer CVE-2026-4800 and CVE-2025-13465), and also the 4.18.0 advisory flagged by the re-check. Developers should run npm install to refresh package-lock.json, then test the parts of the app that use lodash (templates, \_.unset/\_.omit/\_.pullAt, and string/regex helpers) and run the test suite. I could not run the code or inspect the package contents, so these checks are still needed.
+Upgrade lodash from 4.17.4 to 4.18.1 in package.json, both the direct dependency and the npm overrides entry, so the nested lodash copies (including the 4.17.10 transitive copy) resolve to the same patched version. This addresses the nine listed advisories (ReDoS, command injection, prototype pollution, and the CVE-2026-4800 and CVE-2025-13465 entries). The 4.18.0 version flagged by the re-check is no longer used. Developers should run npm install to regenerate package-lock.json, confirm \`npm ls lodash\` shows a single 4.18.1 copy, and test the lodash-dependent code paths (template rendering, \_.unset/\_.omit/\_.pullAt usage, and any string-matching helpers) before release.
 
 ~~~~diff
 --- a/package.json

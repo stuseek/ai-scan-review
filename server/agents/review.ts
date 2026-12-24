@@ -233,9 +233,13 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     emit(scanId, label, 'verdicts', { ...verdicts, newFindings: 0, rejected: 0 })
   }
 
+  let worked = false // did any specialist finish?
+  let failure: unknown
+
   async function runIteration(round: number, kind: 'lead' | 'brainstormer', reason: string, tasks: Task[]) {
     emit(scanId, 'pipeline', 'round', { round, kind, reason, tasks: tasks.map(({ agent, task }) => ({ agent, task })) })
     const results = await Promise.allSettled(tasks.map(runSpecialist))
+    for (const r of results) r.status === 'fulfilled' ? (worked = true) : (failure = r.reason)
     const added = results.flatMap((r) => (r.status === 'fulfilled' ? r.value.added : []))
     if (added.length) await validate(added).catch(() => {}) // the failure is in the log, the issues stay "unsure"
     tasks.forEach((t, i) => {
@@ -321,6 +325,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     await runIteration(++round, 'brainstormer', 'New ideas from the Brainstormer.', answer.ideas.slice(0, MAX_TASKS).map((i) => ({ agent: i.agent, task: i.idea, finding_ids: [] })))
   }
   if (stopped()) emit(scanId, 'pipeline', 'stopped', {})
+  if (failure && !worked) throw failure // nothing was reviewed, so no report by agents
 
   emit(scanId, 'pipeline', 'status', { status: 'reporting', message: 'Merging duplicates, writing the plan and the report' })
   updateScan(scanId, { status: 'reporting' })

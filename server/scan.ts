@@ -33,6 +33,7 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
   const state = { stop: false }
   running.set(id, state)
   const previous = previousScan(repoUrl)
+  const withAgents = agentsEnabled // a key added during the scan is for the next one
   let dir = ''
   const status = (status: string, message: string) => {
     updateScan(id, { status })
@@ -68,7 +69,7 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
     updateScan(id, { findings, fixed })
 
     let report = basicReport(findings)
-    if (agentsEnabled) {
+    if (withAgents) {
       status('reviewing', 'Agents are reviewing the findings')
       try {
         report = await reviewWithAgents({ scanId: id, repoUrl, dir, files, findings, settings, stopped: () => state.stop })

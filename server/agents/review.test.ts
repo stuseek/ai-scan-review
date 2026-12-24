@@ -13,7 +13,9 @@ const started: { label: string; prompt: string }[] = []
 vi.mock('./loop.js', () => ({
   runAgent: async ({ label, agent, prompt }: any) => {
     started.push({ label, prompt })
-    return answers[label.match(/^lead (report|merge|compact)/)?.[0] ?? agent].shift()
+    const answer = answers[label.match(/^lead (report|merge|compact)/)?.[0] ?? agent].shift()
+    if (answer instanceof Error) throw answer
+    return answer
   },
 }))
 
@@ -72,6 +74,12 @@ it('an agent changes only its own findings, and open findings always give top ri
   const result = await reviewWithAgents({ scanId: createScan('https://github.com/me/x', settings), repoUrl: 'x', dir, files: ['a.js'], findings: [ci], settings, stopped: () => false })
   expect(ci).toMatchObject({ verdict: 'confirmed', severity: 'high' })
   expect(result.topRisks.map((r) => r.findingId)).toEqual(['c1'])
+})
+
+it('writes no report when every specialist failed', async () => {
+  answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'auth', task: 'Look', finding_ids: [] }] }]
+  answers.auth = [new Error('No credit')]
+  await expect(review([], 1)).rejects.toThrow('No credit')
 })
 
 it('never changes the verdict of the user', async () => {

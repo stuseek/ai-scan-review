@@ -19,7 +19,7 @@ Open http://localhost:3000. On the start page you can:
 - **open the recorded scan**, no key needed: 9 iterations, all agent logs, five proposed fixes;
 - **enter your Anthropic API key** and scan any public repository. The key stays in memory. Or put it into `.env`, see `.env.example`.
 
-Without a key a new scan runs with the scanners only. The recorded scan took 13 minutes and cost about $0.17 with the fixes.
+Without a key a new scan runs with the scanners only. The recorded scan took 13 minutes and cost about $0.18 with the fixes.
 
 Without Docker (Node 22.12 or newer): `npm install && npm run dev`, then http://localhost:5173. Tests: `npm test`.
 
@@ -43,10 +43,10 @@ Without Docker (Node 22.12 or newer): `npm install && npm run dev`, then http://
 
 - **Scanners first, agents second.** Known vulnerabilities come from OSV.dev and rules, not from the memory of a model. Agents remove noise and find what rules cannot see, for example missing authorization.
 - **The Lead decides, the code sets the limits.** The Lead chooses who runs and what they look for. The code sends scanner findings to the right specialist, new findings to the Validator, and lets an agent change only the findings it was given.
-- **An agent must quote the line it reports.** If the line is not in the repository, or is already reported by an agent, the finding is dropped.
+- **An agent must quote the line it reports.** If the line is not in the repository, or an agent reported it earlier, the finding is dropped.
 - **No answer is not "no problem".** If OSV.dev or npm fails, the scan or the fix fails too. If the code does not show the answer, the finding stays *unsure*.
 - **My own agent loop, no framework.** It is one short file, `server/agents/loop.ts`. An agent finishes by calling a tool with a strict JSON schema.
-- **Context.** Every agent run starts with a clean conversation and a brief from the shared memory. When the task history gets over 6K tokens, the Lead shortens it and keeps the last 10 tasks.
+- **Context.** Every agent run starts with a clean conversation. The Lead, the Brainstormer and the specialists get a brief from the shared memory. When the task history gets over 6K tokens, the Lead shortens it and keeps the last 10 tasks.
 - **Claude Haiku 5.5 for all agents.** In an early version the same scan cost $1.03 on Opus 5.5 and $0.04 on Haiku. Haiku was good enough on code and weaker on dependencies. `LEAD_MODEL` and `AGENT_MODEL` change the models.
 - **Refusals.** Claude declined my first prompts for the Lead and the Planner. Now they say that this is a defensive review for the owner, and do not ask for exploits.
 - **Fastify, SQLite, server-sent events.** One process, one file. Every step is saved before it is sent, so a page reload shows the full history.

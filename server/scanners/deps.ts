@@ -42,7 +42,7 @@ export async function readPackages(dir: string) {
   } else if (pkgJson) {
     for (const [deps, dev] of [[pkgJson.dependencies, false], [pkgJson.devDependencies, true]] as const) {
       for (const [name, range] of Object.entries<string>(deps ?? {})) {
-        packages.push({ name, version: range.replace(/^[\^~=v\s]+/, ''), dev, direct: true })
+        packages.push({ name, version: range.replace(/^[\^~=v\s]+/, '').trim(), dev, direct: true })
       }
     }
   }
