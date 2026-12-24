@@ -57,5 +57,5 @@ export type Report = {
   nextSteps: string[]
   pentestPlan: { findingId: string; endpoint: string; parameter: string; auth: string; check: string }[]
   byAgents: boolean
-  outdated?: boolean // the user marked findings after the agents wrote the text
+  outdated?: boolean // the user marked findings after the text was written
 }

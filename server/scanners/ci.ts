@@ -25,10 +25,10 @@ export async function scanCi(dir: string, files: string[]) {
     ...(await matchRules(dir, dockerfiles, dockerRules, 'ci')),
   ]
 
-  // the last USER of the last stage counts, without one the container runs as root
+  // the last USER counts, without one the container runs as root
   for (const file of dockerfiles) {
-    const lastStage = (await readFile(join(dir, file), 'utf8')).split(/^FROM\s/im).at(-1)!
-    if (rootUserRule.pattern.test(lastStage.match(/^USER\s.*/gim)?.at(-1) ?? '')) continue
+    const users = (await readFile(join(dir, file), 'utf8')).match(/^\s*USER\s.*/gim)
+    if (rootUserRule.pattern.test(users?.at(-1)?.trim() ?? '')) continue
     findings.push({
       id: fingerprint('ci', rootUserRule.id, file),
       category: 'ci',

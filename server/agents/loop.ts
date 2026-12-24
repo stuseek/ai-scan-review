@@ -107,6 +107,7 @@ export async function runAgent(opts: {
         let output: string
         let isError = false
         try {
+          if (tool === finish && results.some((r) => r.is_error)) throw new Error('A tool call before this one failed, look at it first')
           const input = tool.schema.parse(call.input)
           output = await tool.run(input)
           if (tool === finish) result = input // the finish tool can throw to refuse the result, then the agent goes on

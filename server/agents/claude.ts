@@ -8,12 +8,22 @@ export const LEAD_MODEL = process.env.LEAD_MODEL ?? 'claude-haiku-5-5'
 export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-haiku-5-5'
 
 // Agents run only when there are Claude credentials: an API key, a token, or an "ant auth login" profile.
-export const agentsEnabled = Boolean(
+export let agentsEnabled = Boolean(
   process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || existsSync(join(homedir(), '.config/anthropic')),
 )
 
 let client: Anthropic | undefined
 export const claude = () => (client ??= new Anthropic())
+
+// A key from the start page. It stays in memory only, so it is gone after a restart.
+export async function useKey(apiKey: string) {
+  const withKey = new Anthropic({ apiKey })
+  await withKey.models.list({ limit: 1 }).catch((err) => {
+    throw new Error(err.status === 401 ? 'Anthropic does not accept this key' : 'Could not check the key: ' + err.message)
+  })
+  client = withKey
+  agentsEnabled = true
+}
 
 // USD per million tokens: input, output, cache read, cache write. An estimate for the UI, not billing.
 const PRICES: Record<string, number[]> = {

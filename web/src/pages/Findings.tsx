@@ -25,6 +25,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
     setOpen(id)
     setStart(action)
   }
+  const done = scan.status === 'done'
   const agentName = (id?: string) => meta.agents.find((a) => a.id === id?.split(' ')[0])?.name ?? id
 
   useEffect(() => {
@@ -103,23 +104,22 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
                   <td className="text-fg-2">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? (fixAccepted(f) ? ', fix ready' : ', fix failed its check') : ''}</td>
                   <td>{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
                   <td className="finding-actions" onClick={(e) => e.stopPropagation()}>
-                    {scan.status === 'done' ? (
-                      <span className="flex justify-end gap-1 whitespace-nowrap">
-                        {f.verdict === 'false_positive'
-                          ? <button className="btn" onClick={() => act(f.id, 'unmark')}>Not a false positive</button>
-                          : <>
-                              {f.patch
-                                ? <button className="btn" onClick={() => toggle(f.id)}>View fix</button>
-                                : <button className="btn disabled:opacity-40" disabled={!canFix(f, meta)} title={canFix(f, meta) ? 'Write a fix and check it' : 'Needs an ANTHROPIC_API_KEY'} onClick={() => act(f.id, 'fix')}>Fix</button>}
-                              <button className="btn" onClick={() => act(f.id, 'mark')}>False positive</button>
-                            </>}
-                      </span>
-                    ) : <span className="text-muted">After the scan</span>}
+                    <span className="flex justify-end gap-1 whitespace-nowrap">
+                      {f.verdict === 'false_positive'
+                        ? <button className="btn disabled:opacity-40" disabled={!done} onClick={() => act(f.id, 'unmark')}>Not a false positive</button>
+                        : <>
+                            {f.patch
+                              ? <button className="btn" onClick={() => toggle(f.id)}>View fix</button>
+                              : <button className="btn disabled:opacity-40" disabled={!done || !canFix(f, meta)} title={!done || canFix(f, meta) ? 'Write a fix and check it' : 'Needs an Anthropic API key'} onClick={() => act(f.id, 'fix')}>Fix</button>}
+                            <button className="btn disabled:opacity-40" disabled={!done} onClick={() => act(f.id, 'mark')}>False positive</button>
+                          </>}
+                    </span>
+                    {!done && <div className="mt-1 text-right text-xs text-muted">When the scan is done</div>}
                   </td>
                 </tr>
                 {open === f.id && <tr><td colSpan={6} className="finding-detail">
                   <Details f={f} reviewer={agentName(f.reviewedBy)} duplicates={duplicatesOf(f)} />
-                  {scan.status === 'done' && <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
+                  {done && <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
                 </td></tr>}
               </Fragment>
             ))}

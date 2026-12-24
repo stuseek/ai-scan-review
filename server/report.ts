@@ -20,12 +20,6 @@ export function fillTopRisks(chosen: Report['topRisks'], findings: Finding[]) {
   return [...kept, ...more].slice(0, 3)
 }
 
-// The report after the user marked a finding.
-export function updateReport(report: Report, findings: Finding[]): Report {
-  if (!report.byAgents) return basicReport(findings)
-  return { ...report, risk: rank(findings)[0]?.severity ?? 'none', topRisks: fillTopRisks(report.topRisks, findings), outdated: true }
-}
-
 // Report without AI: ranking and fixes come from the rules only.
 export function basicReport(findings: Finding[]): Report {
   const ranked = rank(findings)

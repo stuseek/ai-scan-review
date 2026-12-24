@@ -3,11 +3,13 @@ import type { Meta, ScanSummary } from '../api'
 import { useApi } from '../hooks'
 import { Link } from '../router'
 import { Crumbs, ErrorText, Section, Severity, Status, clock, isRunning, money, repoName, usePages } from '../ui'
+import { KeyForm } from './KeyForm'
 import { ScanForm } from './ScanForm'
 
 export function ProjectPage({ name }: { name: string }) {
   const { data, error } = useApi<ScanSummary[]>('/scans')
-  const { data: meta } = useApi<Meta>('/meta')
+  const [keys, setKeys] = useState(0)
+  const { data: meta } = useApi<Meta>('/meta', keys)
   const [rescan, setRescan] = useState(false)
   const scans = (data ?? []).filter((s) => repoName(s.repoUrl).toLowerCase() === name.toLowerCase())
   const { shown, pager } = usePages(scans, 20)
@@ -33,6 +35,7 @@ export function ProjectPage({ name }: { name: string }) {
         </div>
       </div>
 
+      {rescan && !meta.agentsEnabled && <KeyForm onDone={() => setKeys(keys + 1)} />}
       {rescan && (
         <div className="panel p-4">
           <ScanForm repoUrl={scans[0].repoUrl} agents={meta.agentsEnabled} />

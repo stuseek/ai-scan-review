@@ -69,6 +69,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown = {}) =>
   api<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
+export const sendKey = (key: string) => post('/key', { key })
 export const startScan = (repoUrl: string, settings: ScanSettings) => post<{ id: string }>('/scans', { repoUrl, ...settings })
 export const stopScan = (id: string) => post(`/scans/${id}/stop`)
 

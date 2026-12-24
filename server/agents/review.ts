@@ -340,7 +340,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     [
       'Write the report.',
       inventory,
-      `Confirmed findings: ${confirmed.length} (${counts(confirmed)}). Not sure: ${rank(findings).filter((f) => f.verdict === 'unsure').length}. False positives: ${findings.filter((f) => f.verdict === 'false_positive').length}.`,
+      `Confirmed findings: ${confirmed.length} (${counts(confirmed)}). Not sure: ${rank(findings).filter((f) => f.verdict === 'unsure').length}. Not reviewed: ${findings.filter((f) => !f.verdict).length}. False positives: ${findings.filter((f) => f.verdict === 'false_positive').length}.`,
       'Most severe confirmed findings:\n' + top.map((f) => line(f) + (f.reason ? ' | ' + f.reason.slice(0, 300) : '')).join('\n'),
     ].join('\n\n'),
     ['submit_report', submitReport(top)],

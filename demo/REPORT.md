@@ -1,73 +1,62 @@
 # Scan of snyk-labs/nodejs-goof
 
-Risk: **critical**. Open findings: 188 (25 critical, 53 high, 35 medium, 75 low). False positives: 5.
+Risk: **critical**. Open findings: 183 (25 critical, 52 high, 37 medium, 69 low). False positives: 9.
 
-The most serious problem is a user-controlled URL concatenated into a shell command at routes/index.js:174, which allows arbitrary command execution on the server. The lock file also pins many packages with critical known vulnerabilities that are reachable in production.
+The repository has many confirmed issues, mostly from years-old production dependencies, and several are critical. The most serious code-level problem is shell command injection reachable through the todo creation path, followed by a NoSQL operator login bypass and missing authentication on state-changing routes.
 
 ## Fix first
 
-1. **Shell command built from a variable**<br>An unauthenticated caller can inject shell metacharacters through req.body.content at routes/index.js:174, which is passed to child\_process.exec, giving command execution on the server.<br>Fix: Remove the shell entirely by using execFile or spawn with an argument array, and validate the URL against a strict scheme and host allowlist before use.
-2. **Hardcoded password or secret**<br>mongoose-db.js:52 creates an admin@snyk.io account with a plaintext password literal at app startup, so anyone with the source can log in as that admin.<br>Fix: Remove the hardcoded credential, read the initial password from an environment variable or secret store, and rotate the password that is already exposed.
-3. **Zip extraction with unchecked entry paths (zip-slip)**<br>The /import upload path at routes/index.js:270 extracts zip entries to /tmp/extracted\_files without checking entry paths, so crafted names with '../' or absolute paths can write files outside the target directory.<br>Fix: Resolve each entry's destination path and reject any entry that falls outside the extraction directory before writing.
+1. **Shell command built from a variable**<br>routes/index.js line 174 builds a shell command with exec('identify ' + url) from a value captured out of the request body, so shell metacharacters in POST /create input can run arbitrary OS commands (severity: high).<br>Fix: Replace exec with execFile or spawn and pass arguments as an array, and validate the URL against a strict allowlist of formats before it reaches any process call.
+2. **Request data passed straight into a database query**<br>routes/index.js line 52 passes req.body.password unchanged into User.find, so an object such as a MongoDB operator can replace the password and bypass login, and passwords are compared in plaintext (severity: high).<br>Fix: Coerce the password and username to strings before querying, and replace plaintext comparison with a salted hash check such as bcrypt or argon2.
+3. **Todo create/edit/update/delete routes have no authentication**<br>app.js line 61 registers /create, /destroy/:id, /edit/:id, /update/:id and /import without routes.isLoggedIn, so anonymous clients can create, change or delete Todo items, and GET-based deletion can be triggered cross-site (severity: high).<br>Fix: Apply routes.isLoggedIn to all Todo write routes, check item ownership in each handler, and change destructive actions to POST with a CSRF token.
 
 ## Next steps
 
-1. Upgrade the critical production dependencies in package.json and package-lock.json (mongoose, ejs, lodash, handlebars, express-fileupload, typeorm, mongodb, minimist) and re-run the audit.
-2. Add authentication and role checks to the unauthenticated user endpoints in routes/users.js and stop accepting a client-set role on creation.
-3. Validate the password field in routes/index.js:52 as a string and reject object values to prevent operator injection in the login query.
-4. Add an upload size limit and entry count and ratio checks to the file upload and zip handling in app.js:49 and routes/index.js:268.
+1. Upgrade the critical production dependencies (mongoose, ejs, lodash, handlebars, express-fileupload, typeorm, mongodb) and re-run the test suite after each major jump.
+2. Require authentication on the /import route at app.js line 64 and review how uploaded zip archives are extracted in routes/index.js.
+3. Escape redirectPage in views/admin.ejs line 17 with \<%= %\> and validate it against an allowlist of internal paths before rendering.
+4. Replace the unmaintained st package serving ./public at app.js line 72 with express.static, and remove npmconf if it is not used by app code.
 
 ## Confirmed in code and configuration
 
 | Severity | Finding | Place | Found by |
 | --- | --- | --- | --- |
-| critical | Shell command built from a variable | routes/index.js:174 | scanner |
-| high | Hardcoded password or secret | mongoose-db.js:52 | scanner |
 | high | Request data passed straight into a database query | routes/index.js:52 | scanner |
+| high | Shell command built from a variable | routes/index.js:174 | scanner |
 | high | Request data deep-merged into an object | routes/index.js:360 | scanner |
-| high | Zip extraction with unchecked entry paths (zip-slip) | routes/index.js:270 | agent |
-| high | Unauthenticated user-data endpoints in routes/users.js (GET exposes records, POST creates records with client-set role) | routes/users.js:26 | agent |
-| high | No upload size limit on express-fileupload, whole file buffered in memory | app.js:49 | agent |
-| high | Zip bomb: archive fully decompressed and extracted with no entry size or ratio check | routes/index.js:268 | agent |
-| high | Unvalidated CSV locale value used as a module path by moment.locale (possible code execution via extracted zip files) | routes/index.js:292 | agent |
-| high | Vulnerable lodash 4.17.4 pinned in production dependencies (prototype pollution, CVE-2019-10744) | package.json:34 | agent |
-| medium | Math.random() used for a security value | routes/index.js:330 | scanner |
+| high | Unescaped redirectPage rendered into admin view (XSS) | views/admin.ejs:17 | agent |
+| high | Todo create/edit/update/delete routes have no authentication | app.js:61 | agent |
+| high | Import route has no authentication check | app.js:64 | agent |
+| medium | Hardcoded password or secret | mongoose-db.js:52 | scanner |
+| medium | Third-party action not pinned to a commit | .github/workflows/snyk-code.yml:8 | scanner |
 | medium | Container runs as root | Dockerfile | scanner |
-| medium | Stored todo content rendered unescaped through marked | views/index.ejs:20 | agent |
-| medium | GET /destroy/:id deletes todos with no authentication and uses a state-changing GET | app.js:61 | agent |
-| medium | POST /update/:id, /create and /import change data without authentication | app.js:63 | agent |
-| medium | No rate limiting or lockout on POST /login | routes/index.js:52 | agent |
-| medium | Open redirect via unvalidated redirectPage on login | routes/index.js:74 | agent |
-| medium | POST /update/:id dereferences null todo: unauthenticated request for a missing id throws inside a mongoose callback and can crash the process | routes/index.js:234 | agent |
-| medium | Unauthenticated import turns each uploaded line into a separate todo insert with no cap on line count | routes/index.js:281 | agent |
-| medium | errorhandler mounted unless NODE\_ENV is set to production, so stack traces and file paths leak to unauthenticated clients by default | app.js:80 | agent |
-| medium | Unescaped redirectPage rendered into the unauthenticated /login form (reflected HTML attribute injection) | views/admin.ejs:17 | agent |
-| medium | express-fileupload 0.0.5 is a production dependency with a known security vulnerability (npm deprecation notice) | package-lock.json:2469 | agent |
-| medium | express 4.12.4 is a production dependency with many known CVEs and is far behind the 4.x line | package-lock.json:2432 | agent |
-| medium | ejs 1.0.0 is a production dependency whose npm deprecation notice says critical security bugs are fixed in 2.5.5 | package-lock.json:2176 | agent |
-| low | Hardcoded password or secret | README.md:116 | scanner |
-| low | Third-party action not pinned to a commit | .github/workflows/codeql-analysis.yml:46 | scanner |
-| low | Dockerfile base image is a mutable tag on an end-of-life Node major | Dockerfile:2 | agent |
-| low | Hard-coded session secret | app.js:43 | agent |
-| low | Hard-coded token printed to the console at startup | app.js:83 | agent |
-| low | Session not regenerated on login and cookie lacks secure flag | routes/index.js:68 | agent |
-| low | Test runner tap listed under dependencies, shipped to production | package.json:47 | agent |
-| low | Weak hard-coded MySQL root password in docker-compose (dev service) | docker-compose.yml:24 | agent |
-| low | Admin page has no role check: any authenticated account is granted admin access | routes/index.js:129 | agent |
-| low | /chat PUT and DELETE rely on plaintext shared passwords in the request body, with a hardcoded user password and no rate limit | routes/index.js:348 | agent |
-| low | Hardcoded user password in source | routes/index.js:328 | agent |
-| low | Dockerfile runs npm update, which ignores the lockfile and makes builds non-reproducible | Dockerfile:9 | agent |
-| low | No .dockerignore, so COPY . copies local artifacts and secrets into the image | Dockerfile:6 | agent |
-| low | Dependencies pinned to 'latest' in package.json | package.json:36 | agent |
-| low | docker-compose publishes an unauthenticated MongoDB port to the host | docker-compose.yml:19 | agent |
-| low | snyk-code workflow has no explicit permissions block | .github/workflows/snyk-code.yml:1 | agent |
-| low | Attacker-controlled upload content logged line by line | routes/index.js:284 | agent |
-| low | GET /destroy/:id: empty catch swallows the null-dereference error, so the request never receives a response | routes/index.js:211 | agent |
-| low | Errors from Todo.findById are ignored in update and destroy | routes/index.js:232 | agent |
-| low | CSV import stores unsanitized text as todo content, relying on render-time sanitization | routes/index.js:299 | agent |
-| low | Import responds with a redirect before the per-line saves finish, so save failures are never reported to the caller | routes/index.js:308 | agent |
-| low | moment.locale() changes process-global locale state on each import line, with no reset | routes/index.js:292 | agent |
-| low | README documents session cookie secure:true, but the code does not set it, so the live cookie is sent over HTTP | README.md:157 | agent |
+| medium | Hardcoded session signing secret ('keyboard cat') | app.js:43 | agent |
+| medium | Open redirect via unvalidated redirectPage | routes/index.js:74 | agent |
+| medium | Zip extraction without path validation (zip slip) with old adm-zip | routes/index.js:270 | agent |
+| medium | No rate limiting or lockout on login | routes/index.js:50 | agent |
+| medium | Unauthenticated user creation with client-controlled role | routes/users.js:34 | agent |
+| medium | Unauthenticated read of user records | routes/users.js:8 | agent |
+| medium | Session not regenerated on login (session fixation) | routes/index.js:68 | agent |
+| medium | Error handler (stack traces to client) enabled by default because NODE\_ENV is never set | app.js:79 | agent |
+| medium | No upload size limit on multipart uploads (express-fileupload with no limits) | app.js:49 | agent |
+| medium | Async GET /users handler has no error handling around the database call | routes/users.js:16 | agent |
+| medium | Chat message array grows without any count or size cap | routes/index.js:366 | agent |
+| low | Math.random() used for a security value | routes/index.js:330 | scanner |
+| low | Dockerfile base image pinned by tag only, not by digest | Dockerfile:2 | agent |
+| low | Build-time npm update ignores the lockfile versions | Dockerfile:9 | agent |
+| low | Unbounded "latest" dependency ranges in package.json | package.json:36 | agent |
+| low | Session cookie lacks secure and sameSite flags | app.js:45 | agent |
+| low | Hardcoded token-shaped value in app.js with no service use | app.js:83 | agent |
+| low | Startup code writes the hardcoded token to the console log | app.js:84 | agent |
+| low | Hardcoded database credentials for MySQL root account | typeorm-db.js:12 | agent |
+| low | MySQL port published to all host interfaces | docker-compose.yml:27 | agent |
+| low | MongoDB port published to all host interfaces without authentication | docker-compose.yml:19 | agent |
+| low | Admin route only checks a session flag; no role check | routes/index.js:128 | agent |
+| low | Each line of an imported text file creates a database document with no cap | routes/index.js:298 | agent |
+| low | Chat message list readable without authentication | routes/index.js:345 | agent |
+| low | No CSRF protection on session-authenticated POST /account\_details (cookie has no sameSite) | app.js:58 | agent |
+| low | No .dockerignore: whole build context copied into the image | Dockerfile:6 | agent |
+| low | Zip branch discards extracted backup.txt contents; readFile callback is a no-op and reads the wrong path | routes/index.js:272 | agent |
 
 ## Proposed fixes
 
@@ -99,7 +88,7 @@ Check after the fix: **fixed**. bson@0.4.23 is not used any more. 1.1.4 is a big
 <details>
 <summary>lodash@4.17.4 has 9 known vulnerabilities (package-lock.json)</summary>
 
-Raised the direct lodash dependency in package.json from 4.18.0 to 4.18.1, the minimum version the follow-up scan reports as free of the remaining advisory. This moves off the 4.17.4 release that carried the listed ReDoS, command injection, prototype pollution and code injection advisories. No code changes were needed. Developers should run the test suite and exercise the routes that use lodash (routes/index.js) before release; package-lock.json will be regenerated by npm.
+Upgraded lodash from 4.17.4 to 4.18.1 in package.json, both as the direct production dependency and in the "overrides" block so the nested lodash 4.17.10 copy is unified to the same version. This addresses the nine listed advisories (ReDoS, command injection, prototype pollution, and the newer CVE-2026-4800 and CVE-2025-13465), and also the 4.18.0 advisory flagged by the re-check. Developers should run npm install to refresh package-lock.json, then test the parts of the app that use lodash (templates, \_.unset/\_.omit/\_.pullAt, and string/regex helpers) and run the test suite. I could not run the code or inspect the package contents, so these checks are still needed.
 
 ~~~~diff
 --- a/package.json
@@ -115,6 +104,16 @@ Raised the direct lodash dependency in package.json from 4.18.0 to 4.18.1, the m
      "method-override": "latest",
      "moment": "2.15.1",
      "mongodb": "^3.5.9",
+@@ -52,6 +52,9 @@
+     "browserify": "^13.1.1",
+     "nodemon": "^2.0.7",
+     "snyk": "^1.244.0"
+   },
++  "overrides": {
++    "lodash": "4.18.1"
++  },
+   "license": "Apache-2.0"
+ }
 ~~~~
 
 Check after the fix: **fixed**. lodash@4.17.4 is not used any more. Other versions with known vulnerabilities are: 4.17.10. Tests were not run.
@@ -122,9 +121,34 @@ Check after the fix: **fixed**. lodash@4.17.4 is not used any more. Other versio
 </details>
 
 <details>
+<summary>Request data passed straight into a database query (routes/index.js:52)</summary>
+
+The login handler passed req.body.username and req.body.password directly into User.find, so an object such as {"$ne": null} could be used as the password for NoSQL operator injection. The handler now requires both values to be strings before the query runs, and any other input gets the existing 401 response. Developers should test a normal login with a valid email and password, a wrong password, and a JSON body where password is an object, which should return 401. Passwords are still stored and compared in plaintext; that is a separate issue and was not changed here.
+
+~~~~diff
+--- a/routes/index.js
++++ b/routes/index.js
+@@ -47,9 +47,9 @@
+     });
+ };
+ 
+ exports.loginHandler = function (req, res, next) {
+-  if (validator.isEmail(req.body.username)) {
++  if (typeof req.body.username === 'string' && typeof req.body.password === 'string' && validator.isEmail(req.body.username)) {
+     User.find({ username: req.body.username, password: req.body.password }, function (err, users) {
+       if (users.length > 0) {
+         const redirectPage = req.body.redirectPage
+         const session = req.session
+~~~~
+
+Check after the fix: **fixed**. routes/index.js:51 now requires typeof req.body.username and typeof req.body.password to both be 'string' before User.find at line 52 runs. Objects and arrays such as {"$ne": null} fail the check and get a 401, so operator injection through these fields is no longer possible. The passwords are still compared in plaintext at line 52, which the original finding also mentioned, so that part of the weakness remains. The applied change does not break the code: it uses no new names and the brackets and callers are intact. Tests were not run.
+
+</details>
+
+<details>
 <summary>Shell command built from a variable (routes/index.js:174)</summary>
 
-The image URL from req.body.content was concatenated into a shell string passed to child\_process.exec, so shell metacharacters could run commands. The code now uses execFile('identify', \[url\]), which passes the URL as an argument without a shell. The URL is also parsed with the built-in URL class and only http/https URLs reach identify; other values are logged and skipped. Developers should test that creating a todo with a normal !\[alt text\](http://...) image link still runs identify and saves the todo, and that a URL containing shell characters is rejected or harmlessly passed as a single argument.
+The image URL from POST /create was concatenated into a shell string passed to exec('identify ' + url), so shell metacharacters in the URL would run as commands. The call now uses execFile('identify', \[url\]), which passes the URL as a single argument without a shell, and the URL is checked with validator.isURL (http/https only) before the call. The execFile import replaces the exec import in routes/index.js. Developers should test: a normal image URL in a todo still triggers identify and the todo saves, and a URL containing shell characters is skipped or treated as a plain argument.
 
 ~~~~diff
 --- a/routes/index.js
@@ -140,7 +164,7 @@ The image URL from req.body.content was concatenated into a shell string passed 
  
  // zip-slip
  var fileType = require('file-type');
-@@ -170,15 +170,28 @@
+@@ -170,15 +170,21 @@
    if (typeof (item) == 'string' && item.match(imgRegex)) {
      var url = item.match(imgRegex)[1];
      console.log('found img: ' + url);
@@ -151,15 +175,8 @@ The image URL from req.body.content was concatenated into a shell string passed 
 -        console.log('Error (' + err + '):' + stderr);
 -      }
 -    });
-+    // Only accept well-formed http(s) URLs, and pass the URL as a plain
-+    // argument (no shell) so shell metacharacters have no effect.
-+    var parsedUrl = null;
-+    try {
-+      parsedUrl = new URL(url);
-+    } catch (e) {
-+      parsedUrl = null;
-+    }
-+    if (parsedUrl && (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:')) {
++    if (validator.isURL(url, { require_protocol: true, protocols: ['http', 'https'] })) {
++      // execFile passes the URL as a single argument, so the shell never parses it
 +      execFile('identify', [url], function (err, stdout, stderr) {
 +        console.log(err);
 +        if (err !== null) {
@@ -167,7 +184,7 @@ The image URL from req.body.content was concatenated into a shell string passed 
 +        }
 +      });
 +    } else {
-+      console.log('Rejected image URL: ' + url);
++      console.log('skipping identify for invalid image URL');
 +    }
  
 +
@@ -176,102 +193,71 @@ The image URL from req.body.content was concatenated into a shell string passed 
    }
 ~~~~
 
-Check after the fix: **fixed**. routes/index.js:183 now calls execFile('identify', \[url\], ...) with an argument array, so no shell parses the URL and metacharacters are inert. The URL must also pass new URL() with an http: or https: protocol (lines 176-182), so a leading '-' option or other scheme cannot reach identify. execFile is imported at line 11, and the remaining exec() calls at lines 39 and 233 are Mongoose query exec, not child\_process. The fix does not break the program. Tests were not run.
+Check after the fix: **fixed**. routes/index.js:176 now calls execFile('identify', \[url\]), so the URL is passed as a single argv entry and no shell parses it. The URL is also gated at line 174 by validator.isURL with require\_protocol and protocols http/https, so it must begin with http:// or https:// and cannot start with a dash. The validator import (line 12) and execFile import (line 11) are both present, and the remaining exec calls in the file (lines 39, 226) are Mongoose query .exec(), not child\_process. Tests were not run.
 
 </details>
 
 <details>
-<summary>Request data passed straight into a database query (routes/index.js:52)</summary>
+<summary>Hardcoded session signing secret ('keyboard cat') (app.js:43)</summary>
 
-The login handler in routes/index.js passed req.body.password straight into User.find, so a JSON body could send an operator object such as {"$gt": ""} and match any user. The handler now returns 401 unless both username and password are strings, and the username is still checked with validator.isEmail. Developers should test: normal login with correct and wrong passwords, a JSON body with an object password (expect 401), and a non-string username (expect 401, not a 500). Not changed: passwords are stored in plaintext, so hashing and hash comparison remain a follow-up that needs a data migration.
-
-~~~~diff
---- a/routes/index.js
-+++ b/routes/index.js
-@@ -47,9 +47,10 @@
-     });
- };
- 
- exports.loginHandler = function (req, res, next) {
--  if (validator.isEmail(req.body.username)) {
-+  // Accept only string credentials so a JSON body cannot inject query operators (e.g. {"$gt": ""})
-+  if (typeof req.body.username === 'string' && typeof req.body.password === 'string' && validator.isEmail(req.body.username)) {
-     User.find({ username: req.body.username, password: req.body.password }, function (err, users) {
-       if (users.length > 0) {
-         const redirectPage = req.body.redirectPage
-         const session = req.session
-~~~~
-
-Check after the fix: **fixed**. routes/index.js:52 now requires both req.body.username and req.body.password to be strings before the User.find call at line 53 runs, and the else branch returns 401. A JSON operator object such as {"$gt": ""} is an object, so it fails the typeof check and never reaches the query. The validator.isEmail call is only evaluated after the type checks, so it also only receives strings. Plaintext password storage (noted in README.md:111) is a separate weakness and does not count here. Tests were not run.
-
-</details>
-
-<details>
-<summary>Hard-coded session secret (app.js:43)</summary>
-
-The express-session signing secret was a hard-coded literal ('keyboard cat') in app.js, so anyone with repository access could forge session cookies and reach /admin and /account\_details. The secret is now read from the SESSION\_SECRET environment variable; if it is unset, a random 32-byte secret is generated at startup using the already-imported crypto module. Developers should set SESSION\_SECRET to a long random value in each environment, rotate the old value (it remains in git history), and test login, logout, and access to /admin and /account\_details. Sessions will be invalidated on restart when the fallback is used, and multi-instance deployments need the same SESSION\_SECRET on every instance.
+The express-session signing secret was the hardcoded public default 'keyboard cat', so anyone could forge connect.sid cookies. app.js now reads the secret from process.env.SESSION\_SECRET and throws at startup if it is not set. Developers must set SESSION\_SECRET in every environment (including local dev and tests) before starting the app, and rotate the value on deployed instances, which invalidates existing sessions.
 
 ~~~~diff
 --- a/app.js
 +++ b/app.js
-@@ -39,9 +39,9 @@
+@@ -38,10 +38,13 @@
+ app.set('views', path.join(__dirname, 'views'));
  app.set('view engine', 'ejs');
  app.use(logger('dev'));
  app.use(methodOverride());
++if (!process.env.SESSION_SECRET) {
++  throw new Error('SESSION_SECRET environment variable must be set');
++}
  app.use(session({
 -  secret: 'keyboard cat',
-+  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
++  secret: process.env.SESSION_SECRET,
    name: 'connect.sid',
    cookie: { path: '/' }
  }))
  app.use(bodyParser.json());
 ~~~~
 
-Check after the fix: **fixed**. app.js:43 no longer contains the literal 'keyboard cat'; the secret comes from process.env.SESSION\_SECRET, with a fallback to crypto.randomBytes(32), and crypto is already required at app.js:10. Auth checks only req.session.loggedIn (routes/index.js:129), and nothing reads loggedIn from a raw cookie, so a forged cookie can't be built without the signing key. The README still shows the old example secret, but that is documentation, not the running code. Tests were not run.
+Check after the fix: **fixed**. app.js:42-46 now reads the session secret from process.env.SESSION\_SECRET and throws at startup if it is unset or empty. A repo-wide grep finds no remaining 'keyboard cat' in code; the only hits are in README.md docs, not in runtime code. The change does not break the code: no new undefined names, and the session middleware is still configured correctly. Tests were not run.
 
 </details>
 
 ## Retest plan
 
 <details>
-<summary>34 checks</summary>
+<summary>25 checks</summary>
 
 | Endpoint | Parameter | Login | After the fix |
 | --- | --- | --- | --- |
-| POST /create | body.content | logged-in user | A content value containing an image-markdown link whose URL includes shell metacharacters is stored or rejected as plain text. The server responds normally and no command output or side effect appears on the server or in the todo list. |
-| POST /login | body.password | none | A password or username sent as a JSON object or array instead of a string is rejected with 400 or 401, and no logged-in session is created. A valid string username and password still log in and redirect to /admin. |
-| PUT /chat | body.message | logged-in user | Nested objects in body.message do not overwrite server-set fields (id, timestamp, userName). Keys outside the allowed message fields are ignored. A normal message with valid chat credentials returns {ok: true} and is stored. |
-| POST /import | body.importFile (zip upload) | logged-in user | A zip archive whose entry names point outside the extraction folder (parent-directory segments or absolute paths) is rejected with 400, or its entries are written only inside the extraction folder. No file appears outside that folder. |
-| GET /users | none (no input) | none | An anonymous request to GET /users is rejected with 401 or 403 and returns no account rows. |
-| GET /users | none (no input) | logged-in user | A logged-in request returns only the logged-in account's own record, not every row in the Users table. |
-| POST /users | body.role | none | An anonymous POST to /users is rejected with 401 or 403 and no user record is created. |
-| POST /users | body.role | logged-in user | A logged-in POST with name, address and a role value in the body does not store the client-chosen role. The role is set by the server (or the request is rejected with 400/403 if the role is not allowed for this user). |
-| POST /import | body.importFile | logged-in user | An upload larger than the configured maximum size is rejected with 413 before it is processed, and the server stays responsive to later requests. |
-| POST /import | body.importFile (zip upload) | logged-in user | A small zip upload whose contents expand far beyond the allowed total size, or that holds more entries than allowed, is rejected with 400 or 413 in bounded time. The server stays responsive and no large extracted output remains on disk. |
-| POST /import | body.importFile (CSV text, third field) | logged-in user | A CSV line whose third field is not a recognised locale name is rejected or formatted with the default locale, and the server does not load any other file. Lines with valid locale names still produce a formatted date. |
-| PUT /chat | body.message | logged-in user | Nested message objects are merged only into allowed fields (same result as the merge check). The installed lodash version is confirmed as patched through a dependency audit; this part is not visible over HTTP. |
-| PUT /chat | body.auth.password | logged-in user | The admin chat account cannot be signed into with a short or common guessed value. Repeated wrong guesses get a 403 and the response does not reveal the password. |
-| POST /create | body.content | logged-in user | Content containing HTML tags or script markup is displayed on GET / as escaped text or sanitized markup, and no script runs in the browser when the list is loaded. |
-| GET /destroy/:id | path id | none | An anonymous GET to /destroy/:id does not delete the todo. The request is redirected or rejected and the todo remains in the list. |
-| GET /destroy/:id | path id | logged-in user | A logged-in GET to /destroy/:id does not delete the todo. Deletion requires a non-GET request that carries a valid anti-forgery token; a cross-site request without the token is rejected. |
-| POST /update/:id | path id and body.content | none | An anonymous POST to /update/:id is rejected with 401 or 403 and the todo content does not change. |
-| POST /create | body.content | none | An anonymous POST to /create is rejected with 401 or 403 and no todo is created. |
-| POST /import | body.importFile | none | An anonymous POST to /import is rejected with 401 or 403 and no todos are created from the upload. |
-| POST /update/:id | path id and body.content | logged-in user | A logged-in POST with a valid id updates the todo. A POST without a valid anti-forgery token is rejected. |
-| POST /login | body.password | none | After a set number of failed login attempts from the same client, further attempts are refused with 429 for a set period, including attempts with the correct password during that period. |
-| POST /login | body.redirectPage | none | With valid credentials, a redirectPage pointing to an external site is not followed. The user is redirected to /admin or to a same-site path only. |
-| POST /update/:id | path id | logged-in user | A logged-in POST to /update/:id with an id that matches no todo returns 404 with a normal error response, and the server stays running and responsive. |
-| POST /import | body.importFile (text upload) | logged-in user | A text upload with more lines than the allowed maximum is rejected with 400 or 413. Only the allowed number of todos is created from an accepted upload. |
-| POST /create | body (malformed JSON) | logged-in user | A malformed JSON body sent to POST /create returns a generic error response with no stack trace, source file path or framework version in the body. |
-| GET /login | query.redirectPage | none | A redirectPage query value containing quotes or markup is shown as literal text in the form, and no extra element or attribute appears in the returned page. |
-| GET /admin | session cookie | none | A session cookie signed with a value other than the server's configured secret is rejected: the request is redirected to / and the admin page is not shown. |
-| POST /login | body.username and body.password | none | The session identifier set before a successful login differs from the one issued after login. The session cookie carries the Secure attribute when served over HTTPS. |
-| GET /admin | session (login account) | logged-in user | A logged-in account without the admin role is denied access to /admin with 403 or a redirect. Only an account with the admin role sees the Admin Access Granted page. |
-| PUT /chat | body.auth (name and password) | none | A PUT to /chat without a logged-in session is rejected with 401 or 403, even when valid chat credentials are sent in the body. |
-| PUT /chat | body.auth (name and password) | logged-in user | A PUT with wrong chat credentials returns 403. Repeated wrong attempts are throttled with 429 for a set period. Valid credentials return {ok: true}. |
-| DELETE /chat | body.auth and body.messageId | none | A DELETE to /chat without a logged-in session is rejected with 401 or 403 and no message is removed. |
-| DELETE /chat | body.auth and body.messageId | logged-in user | A DELETE with credentials of an account without delete permission returns 403 and no message is removed. |
-| PUT /chat | body.auth.password | logged-in user | The previously built-in chat account password is rejected with 403. A PUT with the new, non-default credentials for the account returns {ok: true}. |
+| POST /login | body.username, body.password | none | When username or password is sent as a JSON object or array instead of a string, the request is rejected with 400 or 401 and no session is created. Normal string credentials still log in. |
+| POST /create | body.content | logged-in user | A content value containing a markdown image link whose URL includes shell metacharacters is handled as plain data: the request returns normally (302 or 400) and no extra process side effects occur. Ordinary todo text is still created and returned. |
+| PUT /chat | body.message | logged-in user | A message object that includes reserved fields (id, userName, timestamp) keeps the server-assigned values for those fields. Keys that would alter object prototypes are ignored, and the response is {ok:true} only for valid credentials. Anonymous or invalid auth returns 403. |
+| GET /login | query.redirectPage | none | A redirectPage query value containing HTML special characters is HTML-escaped in the rendered hidden input, so the response does not contain unescaped markup that breaks out of the value attribute. |
+| POST /create | body.content | none | An anonymous POST /create is rejected (redirect to / or 401) and no todo is created. The same request with a logged-in session succeeds. |
+| GET /destroy/:id | path id | none | An anonymous GET /destroy/:id does not delete the todo and is rejected (redirect to / or 401). A logged-in user can delete their todo. |
+| POST /update/:id | path id, body.content | none | An anonymous POST /update/:id does not modify the todo and is rejected (redirect to / or 401). A logged-in user can update the todo. |
+| GET /edit/:id | path id | none | An anonymous GET /edit/:id does not render the edit view and is rejected (redirect to / or 401). A logged-in user receives the edit view. |
+| POST /import | multipart file field importFile | none | An anonymous multipart POST /import is rejected (redirect to / or 401) and no file is parsed or todo created. A logged-in user's upload is processed. |
+| POST /login | body.redirectPage | none | After a successful login, a redirectPage pointing to an external origin (absolute URL or protocol-relative URL) is not followed; the response redirects to /admin or another same-site relative path. |
+| POST /import | multipart file field importFile (ZIP) | logged-in user | A ZIP upload containing entries with parent-directory path segments or absolute paths does not write any file outside the extraction directory. The request is rejected or the unsafe entries are skipped, and files outside the directory are not created. |
+| POST /login | body.username, body.password | none | Repeated failed login attempts for the same account from one client are throttled: after a set number of failures the endpoint returns 429 (or a temporary lockout response), and a correct password is not accepted during the lockout window. |
+| POST /users | body.name, body.address, body.role | logged-in user | An anonymous POST /users is rejected with 401 or 403 and no record is created. For a logged-in non-admin user, a body.role value of admin is ignored or rejected with 400 and the stored role is not set from the request. |
+| GET /users | none | none | An anonymous GET /users is rejected with 401 or 403 and returns no user rows. A logged-in user receives a response. |
+| POST /login | body.username, body.password | none | A session cookie value sent by the client before login is not accepted after login: the Set-Cookie response on successful login issues a new session identifier that differs from the pre-login one. |
+| POST /import | multipart file field importFile | logged-in user | A multipart upload larger than the configured limit is rejected with 413 and is not fully buffered; the server remains responsive to subsequent requests. |
+| GET /users | none | logged-in user | When the database is unavailable, GET /users returns a 500 error response and the process stays running and able to serve later requests. |
+| PUT /chat | body.message | logged-in user | Messages beyond the configured maximum count or total size are rejected (413 or 400) or evict older entries, so the stored message count and GET /chat response size stay within the limit. Valid credentials are required; anonymous calls return 403. |
+| PUT /chat | body.auth.name, body.auth.password | none | A request using the admin account name with a guessed or incorrect password is rejected with 403. The admin password is not a predictable or short value that can be matched by guessing. |
+| GET / | none | none | The Set-Cookie header for the session cookie includes the Secure attribute and a SameSite attribute (Lax or Strict), and HttpOnly remains set. |
+| GET /admin | none | logged-in user | A logged-in user without the admin role is denied access to GET /admin and GET /account\_details (redirect or 403), while a user with the admin role receives the page. |
+| POST /import | multipart file field importFile (text) | logged-in user | A text upload with more lines than the configured maximum is rejected (400 or 413) or stops creating todos at the maximum, so the number of todo records created per request does not exceed the cap. |
+| GET /chat | none | none | An anonymous GET /chat is rejected with 401 or 403 and returns no messages. A logged-in user receives the message list. |
+| POST /account\_details | body.email, body.phone, body.firstname, body.lastname, body.country | logged-in user | A POST /account\_details request that comes from a different origin (cross-site Origin or Referer) or lacks a valid CSRF token is rejected with 403. The same-origin request from the logged-in user renders the account view. |
+| POST /import | multipart file field importFile (ZIP containing backup.txt) | logged-in user | Importing a ZIP that contains backup.txt creates todo items from that file's contents, and the response does not depend on an unrelated backup.txt in the server working directory. |
 
 </details>
 
@@ -283,94 +269,94 @@ Check after the fix: **fixed**. app.js:43 no longer contains the literal 'keyboa
 | Severity | Package | Dependency | Fixed in | Verdict |
 | --- | --- | --- | --- | --- |
 | critical | bson@0.4.23 | transitive | 1.1.4 | Confirmed |
-| critical | cross-spawn@4.0.2 | transitive | 7.1.1 | Confirmed |
+| critical | cross-spawn@4.0.2 | transitive | 7.1.1 | Unsure |
 | critical | ejs@1.0.0 | direct | 3.1.10 | Confirmed |
 | critical | ejs@0.8.8 | transitive | 3.1.10 | Confirmed |
 | critical | express-fileupload@0.0.5 | direct | 1.1.9 | Confirmed |
+| critical | form-data@2.3.3 | transitive | 2.5.6 | Unsure |
 | critical | handlebars@4.0.14 | transitive | 4.7.10 | Confirmed |
-| critical | json-schema@0.2.3 | transitive | 0.4.0 | Confirmed |
+| critical | json-schema@0.2.3 | transitive | 0.4.0 | Unsure |
 | critical | lodash@4.17.4 | direct | 4.18.0 | Confirmed |
-| critical | minimist@1.2.0 | transitive | 1.2.6 | Confirmed |
+| critical | minimist@1.2.0 | transitive | 1.2.6 | Unsure |
 | critical | mongodb@3.5.9 | direct | 7.8.0 | Confirmed |
 | critical | mongoose@4.2.4 | direct | 8.9.5 | Confirmed |
-| critical | babel-traverse@6.26.0 | transitive |  | Confirmed |
-| critical | cross-spawn@5.1.0 | transitive | 7.1.1 | Confirmed |
+| critical | babel-traverse@6.26.0 | transitive |  | Unsure |
+| critical | cross-spawn@5.1.0 | transitive | 7.1.1 | Unsure |
 | critical | handlebars@4.0.11 | transitive | 4.7.10 | Confirmed |
 | critical | lodash@4.17.10 | transitive | 4.18.0 | Confirmed |
-| critical | minimist@0.0.8 | transitive | 1.2.6 | Confirmed |
-| critical | mixin-deep@1.3.1 | transitive | 1.3.2 | Confirmed |
-| critical | set-value@2.0.0 | transitive | 4.0.1 | Confirmed |
-| critical | set-value@0.4.3 | transitive | 4.0.1 | Confirmed |
-| critical | minimist@0.0.10 | transitive | 1.2.6 | Confirmed |
-| critical | sha.js@2.4.11 | transitive | 2.4.12 | Confirmed |
+| critical | minimist@0.0.8 | transitive | 1.2.6 | Unsure |
+| critical | mixin-deep@1.3.1 | transitive | 1.3.2 | Unsure |
+| critical | set-value@2.0.0 | transitive | 4.0.1 | Unsure |
+| critical | set-value@0.4.3 | transitive | 4.0.1 | Unsure |
+| critical | minimist@0.0.10 | transitive | 1.2.6 | Unsure |
+| critical | sha.js@2.4.11 | transitive | 2.4.12 | Not reviewed |
 | critical | typeorm@0.2.24 | direct | 0.3.31 | Confirmed |
-| critical | minimist@1.2.5 | transitive | 1.2.6 | Confirmed |
-| critical | underscore@1.9.1 | transitive | 1.13.8 | Confirmed |
+| critical | minimist@1.2.5 | transitive | 1.2.6 | Unsure |
+| critical | underscore@1.9.1 | transitive | 1.13.8 | Unsure |
 | high | adm-zip@0.4.7 | direct | 0.6.1 | Confirmed |
 | high | body-parser@1.9.0 | direct | 2.4.0 | Confirmed |
-| high | brace-expansion@1.1.11 | transitive | 5.0.12 | Confirmed |
-| high | ansi-regex@5.0.0 | transitive | 6.0.1 | Confirmed |
-| high | y18n@4.0.0 | transitive |  | Confirmed |
+| high | brace-expansion@1.1.11 | transitive | 5.0.12 | Unsure |
+| high | ansi-regex@5.0.0 | transitive | 6.0.1 | Unsure |
+| high | y18n@4.0.0 | transitive |  | Unsure |
 | high | ini@1.3.5 | transitive | 1.3.6 | Confirmed |
 | high | dicer@0.3.0 | transitive |  | Confirmed |
-| high | diff@1.4.0 | transitive | 8.0.3 | Confirmed |
+| high | diff@1.4.0 | transitive | 8.0.3 | Unsure |
 | high | dustjs-linkedin@2.5.0 | direct | 3.0.0 | Confirmed |
 | high | debug@2.2.0 | transitive | 3.1.0 | Confirmed |
 | high | negotiator@0.5.3 | transitive | 0.6.1 | Confirmed |
 | high | qs@2.4.2 | transitive | 6.16.0 | Confirmed |
-| high | figlet@1.5.0 | transitive | 1.11.3 | Confirmed |
-| high | form-data@2.3.3 | transitive | 2.5.6 | Confirmed |
+| high | figlet@1.5.0 | transitive | 1.11.3 | Unsure |
 | high | fresh@0.2.4 | transitive | 0.5.2 | Confirmed |
-| high | async@2.6.3 | transitive | 3.2.2 | Confirmed |
-| high | lodash@4.17.21 | transitive | 4.18.0 | Confirmed |
+| high | async@2.6.3 | transitive | 3.2.2 | Unsure |
+| high | lodash@4.17.21 | transitive | 4.18.0 | Unsure |
 | high | ms@0.6.2 | transitive | 2.0.0 | Confirmed |
 | high | ini@1.1.0 | transitive | 1.3.6 | Confirmed |
-| high | ansi-regex@4.1.0 | transitive | 6.0.1 | Confirmed |
-| high | js-yaml@3.13.1 | transitive | 4.3.2 | Confirmed |
+| high | ansi-regex@4.1.0 | transitive | 6.0.1 | Unsure |
+| high | js-yaml@3.13.1 | transitive | 4.3.2 | Unsure |
 | high | kerberos@0.0.24 | transitive | 1.0.0 | Confirmed |
 | high | marked@0.3.5 | direct | 4.0.10 | Confirmed |
 | high | mime@1.3.4 | transitive | 2.0.3 | Confirmed |
-| high | minimatch@3.0.4 | transitive | 10.2.3 | Confirmed |
+| high | minimatch@3.0.4 | transitive | 10.2.3 | Unsure |
 | high | moment@2.15.1 | direct | 2.29.2 | Confirmed |
 | high | mongodb@2.0.46 | transitive | 3.1.13 | Confirmed |
 | high | mpath@0.1.1 | transitive | 0.8.4 | Confirmed |
 | high | negotiator@0.4.9 | transitive | 0.6.1 | Confirmed |
 | high | semver@1.1.4 | transitive | 5.7.3 | Confirmed |
-| high | kind-of@6.0.2 | transitive | 6.0.3 | Confirmed |
-| high | braces@2.3.2 | transitive | 3.0.3 | Confirmed |
-| high | decode-uri-component@0.2.0 | transitive | 0.5.1 | Confirmed |
-| high | semver@5.5.0 | transitive | 7.5.2 | Confirmed |
-| high | ansi-regex@3.0.0 | transitive | 6.0.1 | Confirmed |
-| high | y18n@3.2.1 | transitive | 3.2.2 | Confirmed |
+| high | kind-of@6.0.2 | transitive | 6.0.3 | Unsure |
+| high | braces@2.3.2 | transitive | 3.0.3 | Unsure |
+| high | decode-uri-component@0.2.0 | transitive | 0.5.1 | Unsure |
+| high | semver@5.5.0 | transitive | 7.5.2 | Unsure |
+| high | ansi-regex@3.0.0 | transitive | 6.0.1 | Unsure |
+| high | y18n@3.2.1 | transitive | 3.2.2 | Unsure |
 | high | path-to-regexp@0.1.3 | transitive | 1.9.0 | Confirmed |
 | high | qs@2.2.4 | transitive | 6.14.1 | Confirmed |
-| high | qs@6.5.2 | transitive | 6.16.0 | Confirmed |
-| high | semver@5.7.0 | transitive | 7.5.2 | Confirmed |
+| high | qs@6.5.2 | transitive | 6.16.0 | Unsure |
+| high | semver@5.7.0 | transitive | 7.5.2 | Unsure |
 | high | st@0.2.4 | direct | 1.2.2 | Confirmed |
 | high | mime@1.2.11 | transitive | 2.0.3 | Confirmed |
 | high | negotiator@0.2.8 | transitive | 0.6.1 | Confirmed |
 | high | validator@13.5.2 | direct | 13.15.22 | Confirmed |
-| medium | ajv@6.10.2 | transitive | 8.18.0 | Confirmed |
+| medium | ajv@6.10.2 | transitive | 8.18.0 | Unsure |
 | medium | express@4.12.4 | direct | 4.20.0 | Confirmed |
 | medium | ms@0.7.1 | transitive | 2.0.0 | Confirmed |
 | medium | hbs@4.0.4 | direct |  | Confirmed |
-| medium | highlight.js@9.18.1 | transitive | 10.4.1 | Confirmed |
+| medium | highlight.js@9.18.1 | transitive | 10.4.1 | Unsure |
 | medium | jquery@2.2.4 | direct | 3.5.0 | Confirmed |
 | medium | bl@2.2.0 | transitive |  | Confirmed |
 | medium | morgan@1.10.0 | direct | 1.12.1 | Confirmed |
 | medium | mquery@1.6.3 | transitive | 3.2.3 | Confirmed |
 | medium | ms@0.7.3 | direct | 2.0.0 | Confirmed |
 | medium | npmconf@0.0.24 | direct | 2.1.3 | Confirmed |
-| medium | hosted-git-info@2.6.0 | transitive | 2.8.9 | Confirmed |
-| medium | mem@1.1.0 | transitive | 4.0.0 | Confirmed |
-| medium | micromatch@3.1.10 | transitive | 4.0.8 | Confirmed |
-| medium | path-parse@1.0.5 | transitive | 1.0.7 | Confirmed |
-| medium | yargs-parser@8.1.0 | transitive | 13.1.2 | Confirmed |
-| medium | yargs-parser@9.0.2 | transitive | 13.1.2 | Confirmed |
-| medium | request@2.88.0 | transitive |  | Confirmed |
-| medium | tough-cookie@2.4.3 | transitive | 4.1.3 | Confirmed |
-| medium | uuid@3.3.2 | transitive | 11.1.1 | Confirmed |
-| medium | xml2js@0.4.23 | transitive | 0.5.0 | Confirmed |
+| medium | hosted-git-info@2.6.0 | transitive | 2.8.9 | Not reviewed |
+| medium | mem@1.1.0 | transitive | 4.0.0 | Unsure |
+| medium | micromatch@3.1.10 | transitive | 4.0.8 | Unsure |
+| medium | path-parse@1.0.5 | transitive | 1.0.7 | Unsure |
+| medium | yargs-parser@8.1.0 | transitive | 13.1.2 | Unsure |
+| medium | yargs-parser@9.0.2 | transitive | 13.1.2 | Unsure |
+| medium | request@2.88.0 | transitive |  | Unsure |
+| medium | tough-cookie@2.4.3 | transitive | 4.1.3 | Unsure |
+| medium | uuid@3.3.2 | transitive | 11.1.1 | Unsure |
+| medium | xml2js@0.4.23 | transitive | 0.5.0 | Unsure |
 | low | lodash@4.17.15 | transitive, dev | 4.18.0 | Confirmed |
 | low | semver@6.3.0 | transitive, dev | 7.5.2 | Confirmed |
 | low | @snyk/snyk-cocoapods-plugin@2.0.1 | transitive, dev | 2.5.3 | Confirmed |
@@ -426,23 +412,33 @@ Check after the fix: **fixed**. app.js:43 no longer contains the literal 'keyboa
 </details>
 
 <details>
-<summary>Unsure (1)</summary>
+<summary>Unsure (7)</summary>
 
 | Severity | Finding | Place | Found by |
 | --- | --- | --- | --- |
-| low | Static middleware st 0.2.4 serves ./public and is a listed directory-traversal/open-redirect version (not verified by test) | app.js:72 | agent |
+| high | Vulnerable st 0.2.4 static middleware serves /public (path traversal risk, CVE-2014-3744 / CVE-2017-16224) | app.js:72 | agent |
+| high | Delete authorization bypassed via prototype-polluted canDelete (inherited property check) | routes/index.js:372 | agent |
+| high | User.find callback dereferences undefined result on error, potentially crashing the process (unauthenticated DoS on /login) | routes/index.js:53 | agent |
+| medium | User-controlled query parameter interpolated into Dust @if condition expression | views/about\_new.dust:4 | agent |
+| medium | Stored todo content rendered via marked with unescaped output, on an old marked version | views/index.ejs:20 | agent |
+| low | Session created for every anonymous request with no store or saveUninitialized setting (unbounded MemoryStore growth) | app.js:42 | agent |
+| low | Unvalidated CSV locale passed to moment.locale(); old moment loads locale modules by name and the global locale persists | routes/index.js:292 | agent |
 
 </details>
 
 <details>
-<summary>False positives (5)</summary>
+<summary>False positives (9)</summary>
 
 | Finding | Place | Why |
 | --- | --- | --- |
-| Hardcoded password or secret | sarif.json:517 | sarif.json:517 and sarif.json:1128 are snippet text inside a generated SARIF report, not live config. The lines show test-fixture code (cookieSession secret 'test...', and a fixture user 'UserOne' with password 'password'). The live app session secret is in app.js:43 and is a public placeholder ('keyboard cat'), not these values. No rotation needed. Consider removing or regenerating sarif.json so generated reports are not committed. |
-| Hardcoded password or secret | sarif.json:1128 | sarif.json:517 and sarif.json:1128 are snippet text inside a generated SARIF report, not live config. The lines show test-fixture code (cookieSession secret 'test...', and a fixture user 'UserOne' with password 'password'). The live app session secret is in app.js:43 and is a public placeholder ('keyboard cat'), not these values. No rotation needed. Consider removing or regenerating sarif.json so generated reports are not committed. |
-| Hardcoded password or secret | tests/authentication.component.spec.js:11 | tests/authentication.component.spec.js:11 sets comp.password to a dummy test string to check a mismatch error. It is a test value, not a credential. The file itself has a broken require on line 1, which is a separate test-quality issue and not a secret problem. No rotation needed. |
-| POST /account\_details is session-authenticated with no CSRF protection, and the session cookie has no sameSite attribute | app.js:58 | The claim that POST /account\_details changes account data is wrong. routes/index.js:102-126 (save\_account\_details) only validates req.body with validator and then calls res.render('account.hbs', profile). It performs no database write, no session update and no persistence of any kind, so a cross-site request cannot change stored account details. The route is registered at app.js:58 with isLoggedIn, and no CSRF middleware exists (grep for csrf/csurf found nothing), but with no state change the missing token has no integrity impact here. The session cookie at app.js:42-46 also has no sameSite setting, which is a hardening point at most. Not a security finding as stated; at most a low-severity hardening note. |
-| Request body passed unfiltered to hbs render, allowing a client-set layout option (local file inclusion / path traversal) | routes/index.js:120 | The view engine for this route is hbs (app.js:36 registers hbs.\_\_express; routes/index.js:120 renders 'account.hbs'). The hbs/Handlebars renderer has no 'layout' option that loads a file from a path in the template locals, and nothing in the repo reads a 'layout' value: the grep for 'layout' finds only ejs views using layout('layout') (admin.ejs, edit.ejs, index.ejs, which are ejs, not hbs) and no code reading req.body.layout. views/account.hbs only prints {{firstname}}, {{lastname}}, {{country}}, {{phone}}, {{email}} as escaped values, and the template path is fixed by the literal 'account.hbs'. The README's layout PoC describes behaviour of a different engine and does not apply to this code. The mass assignment of extra body keys is real but has no file-inclusion effect here, so the LFI claim is refuted. |
+| Hardcoded password or secret | README.md:88 | Demo login examples in README.md and exploits/nosql-exploits.sh for the intentionally vulnerable app's local admin account (admin@snyk.io). The password is a documented training value for a local instance, not a credential for an external service. If the same password is used on any deployed instance, change it there. |
+| Hardcoded password or secret | README.md:116 | Demo login examples in README.md and exploits/nosql-exploits.sh for the intentionally vulnerable app's local admin account (admin@snyk.io). The password is a documented training value for a local instance, not a credential for an external service. If the same password is used on any deployed instance, change it there. |
+| Hardcoded password or secret | README.md:121 | Demo login examples in README.md and exploits/nosql-exploits.sh for the intentionally vulnerable app's local admin account (admin@snyk.io). The password is a documented training value for a local instance, not a credential for an external service. If the same password is used on any deployed instance, change it there. |
+| Hardcoded password or secret | exploits/nosql-exploits.sh:10 | Demo login examples in README.md and exploits/nosql-exploits.sh for the intentionally vulnerable app's local admin account (admin@snyk.io). The password is a documented training value for a local instance, not a credential for an external service. If the same password is used on any deployed instance, change it there. |
+| Hardcoded password or secret | exploits/nosql-exploits.sh:13 | Demo login examples in README.md and exploits/nosql-exploits.sh for the intentionally vulnerable app's local admin account (admin@snyk.io). The password is a documented training value for a local instance, not a credential for an external service. If the same password is used on any deployed instance, change it there. |
+| Hardcoded password or secret | sarif.json:517 | sarif.json is a committed scanner report. These lines are code snippets copied into the report (cookieSession secret 'test...' and a 'UserOne' test fixture), not live configuration. The real session secret is in app.js (see new finding). |
+| Hardcoded password or secret | sarif.json:1128 | sarif.json is a committed scanner report. These lines are code snippets copied into the report (cookieSession secret 'test...' and a 'UserOne' test fixture), not live configuration. The real session secret is in app.js (see new finding). |
+| Hardcoded password or secret | tests/authentication.component.spec.js:11 | Unit test fixture in tests/authentication.component.spec.js setting a dummy password for a form-validation test. No real credential. (Separate note outside this area: line 1 has a malformed require string, require('assert)'), which will break the test file.) |
+| Node debugger port published although no inspector is started | docker-compose.yml:10 | docker-compose.yml:10 publishes 9229, but nothing listens on it. The Dockerfile ENTRYPOINT is \["npm","start"\] and package.json:12 runs \`node app.js\` with no --inspect flag. A grep for inspect across the repo finds no inspector start. With no listener on 9229, the mapping does not widen the attack surface today. It is only a future-risk note. |
 
 </details>

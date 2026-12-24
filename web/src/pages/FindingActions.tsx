@@ -54,7 +54,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
           ? <button className="btn disabled:opacity-50" disabled={!!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
           : <button className="btn disabled:opacity-50" disabled={!!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
         {busy && <span className="flex items-center gap-2 text-fg-2"><StatusIcon status="running" />{WORKING[busy]}</span>}
-        {!busy && !canFix(f, meta) && !patch?.prUrl && <span className="text-muted">Needs an ANTHROPIC_API_KEY.</span>}
+        {!busy && !canFix(f, meta) && !patch?.prUrl && <span className="text-muted">Needs an Anthropic API key, add it on the start page.</span>}
       </div>
       {marking && !wrong && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setMarking(false); run('mark', { verdict: 'false_positive', reason }) }}>

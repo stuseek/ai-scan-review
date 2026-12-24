@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { createScan, failInterrupted, getEvents, getRunLog, getScan, isScanning, listRuns, listScans, previousScan, updateScan, type Scan, type ScanEvent } from './db.js'
+import { useKey } from './agents/claude.js'
 import { bus } from './events.js'
 import { loadDemo } from './demo.js'
 import { createFix, openPullRequest, revalidate } from './fix.js'
 import { GITHUB_URL } from './github.js'
 import { meta } from './meta.js'
-import { updateReport } from './report.js'
+import { rank } from './report.js'
 import { runScan, statsOf, stopScan } from './scan.js'
 import type { Finding } from './types.js'
 
@@ -45,6 +46,17 @@ app.get('/api/scans', async () => listScans())
 // Agents, tools, rules and limits, read from the code. The UI builds the graph and "How it works" from it.
 app.get('/api/meta', async () => meta())
 
+app.post('/api/key', async (req, reply) => {
+  const body = z.object({ key: z.string().trim().min(1) }).safeParse(req.body)
+  if (!body.success) return reply.code(400).send({ error: 'Enter a key' })
+  try {
+    await useKey(body.data.key)
+    return { ok: true }
+  } catch (err) {
+    return reply.code(400).send({ error: (err as Error).message })
+  }
+})
+
 app.get<{ Params: { id: string } }>('/api/scans/:id', async (req, reply) => {
   return getScan(req.params.id) ?? reply.code(404).send({ error: 'Scan not found' })
 })
@@ -62,7 +74,8 @@ async function mark(scan: Scan, finding: Finding, body: unknown) {
   // the next scan takes the marks from the newest one
   if (isScanning(scan.repoUrl) || previousScan(scan.repoUrl)?.id !== scan.id) throw new Error('Mark it in the newest scan of this repository, when it is done')
   const findings = scan.findings.map((f) => (f.id === finding.id || f.duplicateOf === finding.id ? { ...f, verdict, note: reason, reviewedBy: 'user' } : f))
-  updateScan(scan.id, { findings, report: updateReport(scan.report!, findings), stats: statsOf(findings, scan.fixed) })
+  const report = { ...scan.report!, risk: rank(findings)[0]?.severity ?? ('none' as const), outdated: true }
+  updateScan(scan.id, { findings, report, stats: statsOf(findings, scan.fixed) })
 }
 
 // Actions on one finding. The answer comes when the work is done, the agent's steps go to /events meanwhile.

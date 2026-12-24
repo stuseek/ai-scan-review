@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import type { Meta, ScanSummary } from '../api'
 import { useApi } from '../hooks'
 import { Link } from '../router'
 import { DemoTag, Empty, ErrorText, Section, Severity, Status, projectUrl, repoName, usePages } from '../ui'
+import { KeyForm } from './KeyForm'
 import { ScanForm } from './ScanForm'
 
 export function Home() {
   const scans = useApi<ScanSummary[]>('/scans')
-  const meta = useApi<Meta>('/meta')
+  const [keys, setKeys] = useState(0)
+  const meta = useApi<Meta>('/meta', keys)
 
   // a project is all scans of one repository, the newest scan is first
   const byRepo = new Map<string, ScanSummary[]>()
@@ -20,6 +23,7 @@ export function Home() {
   return (
     <div className="mx-auto max-w-[1080px] space-y-10 py-4">
       <div>
+        {meta.data && !meta.data.agentsEnabled && <KeyForm demoId={scans.data?.find((s) => s.settings.demo)?.id} onDone={() => setKeys(keys + 1)} />}
         <h1 className="mb-4 text-2xl font-semibold">Add a project</h1>
         {meta.data && <ScanForm agents={meta.data.agentsEnabled} />}
       </div>

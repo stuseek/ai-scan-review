@@ -38,7 +38,7 @@ async function withRepo<T>(repoUrl: string, work: (dir: string, commit: string) 
 }
 
 async function runOn(scan: Scan, f: Finding, dir: string, files: string[], agent: typeof FIXER, system: string, finish: Tool, extra = '') {
-  if (!agentsEnabled) throw new Error('This needs the agents. Add ANTHROPIC_API_KEY to .env.')
+  if (!agentsEnabled) throw new Error('This needs the agents. Add an Anthropic API key on the start page.')
   const tools = repoTools(dir, files)
   return runAgent({
     scanId: scan.id,
@@ -66,8 +66,8 @@ async function check(scan: Scan, f: Finding, dir: string, files: string[], diff 
     // a nested package can be there in several versions, each one is its own finding
     const { name, version, direct } = f.package
     const vulnerable = (await scanDependencies(dir)).filter((d) => d.package!.name === name)
-    // a vulnerable version that the scan did not see came in place of the old one
-    const isNew = (d: Finding) => !scan.findings.some((s) => s.id === d.id)
+    // the fix brought another vulnerable version, one that the scan did not see
+    const isNew = (d: Finding) => !!diff && !scan.findings.some((s) => s.id === d.id)
     const found = vulnerable.find((d) => (direct ? d.package!.direct : d.package!.version === version || isNew(d)))
     if (found) return { verdict: 'present', reason: `${found.title}. ${found.fix}` }
     if (direct && (await readPackages(dir)).unclear.includes(name)) return { verdict: 'unsure', reason: `package.json does not say which version of ${name} is installed. Use an exact version.` }
@@ -107,7 +107,9 @@ async function fixNested(scan: Scan, f: Finding, dir: string, baseCommit: string
   await overridePackage(dir, name, version, fixedIn)
   const after = await read('package.json')
 
-  const result = await check(scan, f, dir, [])
+  const diff = createTwoFilesPatch('a/package.json', 'b/package.json', before, after).replace(/^=+\n/, '')
+
+  const result = await check(scan, f, dir, [], diff)
   if (result.verdict !== 'fixed') throw new Error(`An override does not help here. ${result.reason}`)
   const breaksCode = isBreaking(version, fixedIn)
   if (breaksCode) result.reason += ` ${fixedIn} is a big step from ${version}: the package that uses ${name} was not made for it, so test it well.`
@@ -116,7 +118,7 @@ async function fixNested(scan: Scan, f: Finding, dir: string, baseCommit: string
     package: f.package,
     patch: {
       summary: `Sets ${name} to ${fixedIn} or later with "overrides" in package.json, also for the packages that ask for the old version. package-lock.json is updated too.`,
-      diff: createTwoFilesPatch('a/package.json', 'b/package.json', before, after).replace(/^=+\n/, ''),
+      diff,
       check: { ...result, breaksCode },
     },
   })

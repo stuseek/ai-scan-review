@@ -32,6 +32,7 @@ export async function updateLock(dir: string) {
 }
 
 async function npmLock(packageJson: string, lock: string) {
+  if (JSON.parse(packageJson).workspaces) throw new Error('Lock files with workspaces are not supported')
   // an empty folder and a clean environment: npm must not read .npmrc of the repository, or see our keys
   const work = await mkdtemp(join(tmpdir(), 'npm-'))
   try {

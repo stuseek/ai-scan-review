@@ -1,3 +1,4 @@
+import { fillTopRisks } from '../../../server/report'
 import type { Meta, Scan, ScanEvent } from '../api'
 import { Link } from '../router'
 import { runName, type AgentRun, type Round } from '../runs'
@@ -12,6 +13,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
   if (!report) return <Progress meta={meta} events={events} runs={runs} rounds={rounds} />
 
   const finding = (id: string) => scan.findings.find((f) => f.id === id)
+  const topRisks = fillTopRisks(report.topRisks, scan.findings)
   const findingUrl = (id: string) => `/scans/${scan.id}?tab=findings&finding=${id}`
 
   return (
@@ -25,7 +27,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
           </Section>
           <Section title="Fix first">
             <ol className="panel divide-y divide-line">
-              {report.topRisks.map((r, i) => (
+              {topRisks.map((r, i) => (
                 <li key={r.findingId} className="flex gap-4 p-4">
                   <span className="font-mono text-muted">{i + 1}</span>
                   <div className="min-w-0 space-y-1">
@@ -38,7 +40,7 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
                   </div>
                 </li>
               ))}
-              {!report.topRisks.length && <li className="p-4 text-muted">No risks to fix.</li>}
+              {!topRisks.length && <li className="p-4 text-muted">No risks to fix.</li>}
             </ol>
           </Section>
         </div>

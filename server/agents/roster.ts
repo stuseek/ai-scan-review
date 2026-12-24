@@ -253,7 +253,7 @@ export const REPORT_PROMPT = `You are the Lead of a security review of a GitHub 
 
 ${CONTEXT}
 
-Choose the top risks from confirmed findings only. In the text fields name the file and line, never a finding id: readers don't see the ids. Use the severity from the list, do not call a high finding critical. The verification plan is already shown in its own table, do not repeat it.
+Choose the top risks from confirmed findings only. In the text fields name the file and line, never a finding id: readers don't see the ids. The severity is shown next to each risk, do not repeat it in the text. Do not call a high finding critical. The verification plan is already shown in its own table, do not repeat it.
 
 ${UNTRUSTED}
 

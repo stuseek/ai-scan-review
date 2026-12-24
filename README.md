@@ -1,6 +1,6 @@
 # AI Scan Review
 
-Give it a public GitHub repository. Scanners collect facts, a team of AI agents reviews the code, and you get a short list of what to fix first, how to fix it, and how to test the fix.
+Give it a public GitHub repository. Scanners collect facts, a team of AI agents reviews the code, and you get a short list of what to fix first and how.
 
 **[Read the results of a scan](demo/REPORT.md)** of nodejs-goof, a vulnerable demo app.
 
@@ -11,25 +11,17 @@ Give it a public GitHub repository. Scanners collect facts, a team of AI agents 
 You need Docker.
 
 ```sh
-docker compose up --build
+git clone https://github.com/stuseek/ai-scan-review && cd ai-scan-review && docker compose up --build
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. On the start page you can:
 
-**Without an API key** you see the recorded scan of [nodejs-goof](https://github.com/snyk-labs/nodejs-goof): 9 iterations, all agent logs and four proposed fixes. New scans run with the scanners only.
+- **open the recorded scan**, no key needed: 9 iterations, all agent logs, five proposed fixes;
+- **enter your Anthropic API key** and scan any public repository. The key stays in memory. Or put it into `.env`, see `.env.example`.
 
-**With a key** the agents run on any public repository. Put `ANTHROPIC_API_KEY` into `.env` (see `.env.example`) and start again.
+Without a key a new scan runs with the scanners only. The recorded scan took 13 minutes and cost about $0.17 with the fixes.
 
-The recorded scan took 11 minutes and cost $0.16 together with the fixes.
-
-Without Docker (Node 22): `npm install && npm run dev`, then open http://localhost:5173. Tests: `npm test`.
-
-## What to look at
-
-1. **Overview**: top risks, next steps, retest plan.
-2. **Findings**: the code, the agent's reason, the Validator's answer. Four findings have a fix with a diff.
-3. **Agents**: who ran, when, every tool call, the full log as JSON.
-4. **How it works**: the pipeline and the system design for many users.
+Without Docker (Node 22.12 or newer): `npm install && npm run dev`, then http://localhost:5173. Tests: `npm test`.
 
 | Agents at work | A finding with a proposed fix |
 |---|---|
@@ -37,60 +29,52 @@ Without Docker (Node 22): `npm install && npm run dev`, then open http://localho
 
 ## How a scan works
 
-![Scanners give findings to the Lead. The Lead gives tasks to specialists, the Validator checks new findings, and everything goes through shared memory. Then duplicates are merged and the report is written.](docs/pipeline.png)
+![Scanners give findings to the Lead. The Lead gives tasks to specialists, the Validator checks new findings, and the shared memory goes to the next iteration. Then duplicates are merged and the report is written.](docs/pipeline.png)
 
 ## Product decisions
 
-- **The result is a decision, not a list.** nodejs-goof gives more than 150 scanner findings. The report starts with three things to fix first and a plan.
-- **White-box only.** The app reads code and never attacks a running system. The *retest plan* is the bridge to a running app: endpoint, parameter, login, and what must be true after the fix.
-- **Show the work.** Every finding has a line of code and a reason, a new one also has a second opinion. Every agent run has a full log.
-- **The user has the last word.** Agents cannot change a finding you marked as false positive, also in later scans.
-- **From finding to fix.** *Create fix* changes a temporary copy, and another agent checks it. A pull request is opened only when you press the button. *Revalidate* checks a finding against the newest code.
-- **Projects and scans.** A rescan shows what is new and what is fixed.
+- **The result is a decision, not a list.** nodejs-goof gives more than 150 scanner findings. The report starts with three things to fix first.
+- **White-box only.** The app reads code and never attacks a running system. The retest plan is the bridge to one: endpoint, parameter, login, and what must be true after the fix.
+- **Show the work.** You can open every agent run and see each tool call and the full log.
+- **The user has the last word.** Agents cannot change a finding you marked as false positive, also in the next scans.
+- **From finding to fix.** *Create fix* changes a temporary copy and checks the result. You open the pull request, and only when the check passed.
 
 ## Technical decisions
 
-- **Scanners first, agents second.** Known vulnerabilities come from OSV.dev and rules, not from the memory of a model. Agents remove noise, find what rules cannot see (missing authorization, for example), and explain.
-- **The Lead decides, the code guarantees.** The Lead chooses who runs and what they look for. The code makes sure that every scanner finding gets to a specialist, every new finding goes to the Validator, the Brainstormer runs, and limits are kept.
-- **An agent must prove its finding.** It has to quote a line that exists and is not reported yet. In the recorded scan this rejected 6 findings, and the Validator refuted 5 more.
-- **My own agent loop, no framework.** About 130 lines in `server/agents/loop.ts`. Every step is streamed to the UI and saved.
-- **Answers have a schema.** An agent finishes by calling a tool with a strict JSON schema. It lists the allowed finding ids, so an answer cannot point to one that does not exist.
-- **Context.** Every agent starts with a clean conversation. Findings and user marks are always passed in full. Over 6K tokens the Lead shortens the task history and keeps the last 10 tasks, so a scan can run up to 50 iterations.
-- **Claude Haiku 5.5 for all agents.** With an early version, the same repository cost $1.03 on Opus 5.5 and $0.04 on Haiku. Haiku was good enough at code issues and weaker at dependencies: it confirmed all 142 advisories, Opus called 93 of them false positives. `LEAD_MODEL` and `AGENT_MODEL` change the models.
-- **Refusals.** Claude declined my first prompts for the Lead and the Planner. Now they say what this is, a defensive review by the owner, and never ask for exploits. If an agent is still declined, the others go on.
-- **Fastify, SQLite, server-sent events.** One process, one file. Every step is saved before it is sent, so a page reload shows the full history. The plan for many users is below.
-- **Nested packages are fixed without AI.** The app adds `overrides` to package.json and npm recalculates the lock file.
+- **Scanners first, agents second.** Known vulnerabilities come from OSV.dev and rules, not from the memory of a model. Agents remove noise and find what rules cannot see, for example missing authorization.
+- **The Lead decides, the code sets the limits.** The Lead chooses who runs and what they look for. The code sends scanner findings to the right specialist, new findings to the Validator, and lets an agent change only the findings it was given.
+- **An agent must quote the line it reports.** If the line is not in the repository, or is already reported by an agent, the finding is dropped.
+- **No answer is not "no problem".** If OSV.dev or npm fails, the scan or the fix fails too. If the code does not show the answer, the finding stays *unsure*.
+- **My own agent loop, no framework.** It is one short file, `server/agents/loop.ts`. An agent finishes by calling a tool with a strict JSON schema.
+- **Context.** Every agent run starts with a clean conversation and a brief from the shared memory. When the task history gets over 6K tokens, the Lead shortens it and keeps the last 10 tasks.
+- **Claude Haiku 5.5 for all agents.** In an early version the same scan cost $1.03 on Opus 5.5 and $0.04 on Haiku. Haiku was good enough on code and weaker on dependencies. `LEAD_MODEL` and `AGENT_MODEL` change the models.
+- **Refusals.** Claude declined my first prompts for the Lead and the Planner. Now they say that this is a defensive review for the owner, and do not ask for exploits.
+- **Fastify, SQLite, server-sent events.** One process, one file. Every step is saved before it is sent, so a page reload shows the full history.
 
-The same app for many users:
+For many users I would change this:
 
 ![A queue, one container per scan, a proxy with the keys, Postgres, and object storage for agent logs](docs/system-design.png)
 
 ## Security of the app itself
 
-- Repository code is never executed. npm runs with `--ignore-scripts` in an empty folder, with a clean environment.
-- Repository text is untrusted. I tested it with a repository that told AI reviewers to mark everything as a false positive. The agents confirmed the real issues and reported the instruction as a finding.
-- Secrets are masked before the model or the UI sees them.
+- Repository code is never executed. npm only recalculates a lock file, with `--ignore-scripts`, in an empty folder and a clean environment.
+- Repository text is untrusted. I tried a repository that told AI reviewers to mark everything as a false positive. The agents confirmed the real issues and reported the instruction.
+- Values that match known secret patterns are masked before the model or the UI sees them.
 - Only `https://github.com/owner/repo` is accepted, with size limits. Links in the archive are not unpacked.
-- There is no login, so the server is open only to this computer. The container runs as a normal user.
+- There is no login, so the port is open only to this computer.
 
 ## How I used coding agents
 
-- **Claude Code** wrote most of the code, the tests and this README's first draft. I made the product and architecture decisions, and reviewed the result in the running app.
-- **Codex** did the visual design, based on the Astro UX design system.
+- **Claude Code** wrote most of the code, the tests and the first draft of this README. I made the product and architecture decisions and reviewed the result in the running app.
+- **Codex** did the visual design, based on the Astro UX design system, and the final code review. The review found real bugs, for example two edits of one file in the same answer overwrote each other. They are fixed and have tests.
 
-Decisions that were mine: white-box and not black-box, a Lead with specialists, a mandatory Brainstormer, the Lead merging duplicates instead of one more agent, a log for every agent, one command to start, and simple code with few abstractions.
-
-Testing on real repositories (nodejs-goof, NodeGoat, juice-shop, express, slugify, itsdangerous) found problems that unit tests did not:
-- An agent wrote that the code works with a new major version of a package. It did not. Now a big version step always has a warning.
-- A report had no top risks, because the model wrote file names instead of finding ids. That is why the schema lists the ids.
-- On a short scan the Lead still had ideas when its iterations ended, so the Brainstormer never ran. Now it always gets at least one.
+Decisions that were mine: white-box, a Lead with specialists, a mandatory Brainstormer, the Lead merging duplicates instead of one more agent, a log for every agent, one command to start, and simple code with few abstractions.
 
 ## Limits
 
-- Public repositories only. Rules are for JavaScript and TypeScript, packages only from npm and the package.json in the root.
+- Public repositories. Code rules are for JavaScript and TypeScript, packages only from npm and the root package.json.
 - The tests of the repository are not run after a fix.
-- With Haiku the Validator is not strict enough, so some low findings are noise.
-- Two different problems on the same line are kept as one finding.
+- Results change from scan to scan, and some low findings are noise.
 - A server restart stops a running scan.
 - Opening a pull request is tested only against a mocked GitHub API.
 
@@ -98,15 +82,5 @@ Testing on real repositories (nodejs-goof, NodeGoat, juice-shop, express, slugif
 
 1. Login and private repositories through a GitHub App.
 2. A set of repositories with known issues, to measure precision and recall when a prompt or a model changes.
-3. A stronger model only for dependencies and validation.
+3. A stronger model for dependencies and validation.
 4. An agent that runs the retest plan against a test environment, with permission.
-
-## Code
-
-```
-server/            API, scan pipeline, fixes, SQLite
-server/scanners/   rules and OSV.dev, no AI
-server/agents/     agent loop, roles and prompts, tools, review, context
-web/               React UI
-demo/              the recorded scan and its report
-```
