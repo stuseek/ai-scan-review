@@ -3,7 +3,7 @@ import { SEVERITIES, fixAccepted } from '../../../server/types'
 import type { Finding, Meta, Scan } from '../api'
 import type { AgentRun } from '../runs'
 import { Empty, Severity, usePages } from '../ui'
-import { FindingActions, canFix, type RowAction } from './FindingActions'
+import { FindingActions, blockedBy, canFix, type RowAction } from './FindingActions'
 
 const VERDICTS: Record<string, string> = { confirmed: 'Confirmed', false_positive: 'False positive', unsure: 'Unsure', none: 'Not reviewed' }
 const stateOf = (f: Finding) => (f.known ? 'known' : f.verdict === 'false_positive' ? '' : 'new')
@@ -114,12 +114,12 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
                             <button className="btn disabled:opacity-40" disabled={!done} onClick={() => act(f.id, 'mark')}>False positive</button>
                           </>}
                     </span>
-                    {!done && <div className="mt-1 text-right text-xs text-muted">When the scan is done</div>}
+                    {!done && <div className="mt-1 text-right text-xs text-muted">{blockedBy(scan)}</div>}
                   </td>
                 </tr>
                 {open === f.id && <tr><td colSpan={6} className="finding-detail">
                   <Details f={f} reviewer={agentName(f.reviewedBy)} duplicates={duplicatesOf(f)} />
-                  {done && <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />}
+                  <FindingActions key={start} start={start} scan={scan} f={f} meta={meta} runs={actionRuns.filter((r) => r.label.endsWith(' ' + f.id))} onChange={onChange} />
                 </td></tr>}
               </Fragment>
             ))}

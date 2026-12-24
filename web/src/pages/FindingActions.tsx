@@ -14,7 +14,11 @@ export type RowAction = 'fix' | 'mark' | 'unmark' // a button in the table row, 
 
 export const canFix = (f: Finding, meta: Meta) => (meta.agentsEnabled || (f.package && !f.package.direct)) && !f.patch?.prUrl
 
+// Why the buttons are off, or an empty string
+export const blockedBy = (scan: Scan) => (scan.status === 'done' ? '' : scan.status === 'failed' ? 'The scan failed' : 'When the scan is done')
+
 export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) {
+  const blocked = blockedBy(scan)
   const [busy, setBusy] = useState<keyof typeof WORKING | null>(null)
   const [error, setError] = useState('')
   const { patch, recheck } = f
@@ -48,13 +52,14 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
   return (
     <div className="max-w-[100ch] space-y-3 border-t border-line pt-3 pb-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn disabled:opacity-50" disabled={!!busy || !canCheck} onClick={() => run('revalidate')}>Revalidate</button>
-        <button className="btn disabled:opacity-50" disabled={!!busy || !canFix(f, meta)} onClick={() => run('fix')}>{patch ? 'Create a new fix' : 'Create fix'}</button>
+        <button className="btn disabled:opacity-50" disabled={!!blocked || !!busy || !canCheck} onClick={() => run('revalidate')}>Revalidate</button>
+        <button className="btn disabled:opacity-50" disabled={!!blocked || !!busy || !canFix(f, meta)} onClick={() => run('fix')}>{patch ? 'Create a new fix' : 'Create fix'}</button>
         {wrong
-          ? <button className="btn disabled:opacity-50" disabled={!!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
-          : <button className="btn disabled:opacity-50" disabled={!!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
+          ? <button className="btn disabled:opacity-50" disabled={!!blocked || !!busy} onClick={() => run('mark', { verdict: 'confirmed' })}>Not a false positive</button>
+          : <button className="btn disabled:opacity-50" disabled={!!blocked || !!busy} aria-expanded={marking} onClick={() => setMarking(!marking)}>Mark as false positive</button>}
         {busy && <span className="flex items-center gap-2 text-fg-2"><StatusIcon status="running" />{WORKING[busy]}</span>}
-        {!busy && !canFix(f, meta) && !patch?.prUrl && <span className="text-muted">Needs an Anthropic API key, add it on the start page.</span>}
+        {blocked && <span className="text-muted">{blocked}</span>}
+        {!blocked && !busy && !canFix(f, meta) && !patch?.prUrl && <span className="text-muted">Needs an Anthropic API key, add it on the start page.</span>}
       </div>
       {marking && !wrong && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setMarking(false); run('mark', { verdict: 'false_positive', reason }) }}>
@@ -78,7 +83,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
             <a className="btn" href={patch.prUrl} target="_blank" rel="noreferrer">View pull request</a>
           ) : fixAccepted(f) && (
             <div className="flex flex-wrap items-center gap-2">
-              <button className="btn btn-primary disabled:opacity-50" disabled={!!busy || !meta.canOpenPr} onClick={() => run('pr')}>Open pull request</button>
+              <button className="btn btn-primary disabled:opacity-50" disabled={!!blocked || !!busy || !meta.canOpenPr} onClick={() => run('pr')}>Open pull request</button>
               {!meta.canOpenPr && <span className="text-muted">Add a GITHUB_TOKEN with write access to .env.</span>}
             </div>
           )}
