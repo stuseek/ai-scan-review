@@ -8,18 +8,20 @@ type Pkg = { name: string; version: string; dev: boolean; direct: boolean }
 
 const OSV = 'https://api.osv.dev/v1'
 
-async function readJson(path: string) {
+async function readJson(dir: string, name: string) {
+  const text = await readFile(join(dir, name), 'utf8').catch(() => null)
+  if (text === null) return null
   try {
-    return JSON.parse(await readFile(path, 'utf8'))
+    return JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    return null // no such file, or not valid JSON
+    throw new Error(`${name} is not valid JSON`)
   }
 }
 
 // Exact versions from package-lock.json (v1, v2, v3), or pinned versions from package.json.
 export async function readPackages(dir: string) {
-  const pkgJson = await readJson(join(dir, 'package.json'))
-  const lock = await readJson(join(dir, 'package-lock.json'))
+  const pkgJson = await readJson(dir, 'package.json')
+  const lock = await readJson(dir, 'package-lock.json')
   const direct = new Set(Object.keys({ ...pkgJson?.dependencies, ...pkgJson?.devDependencies }))
   const packages: Pkg[] = []
 
@@ -47,12 +49,14 @@ export async function readPackages(dir: string) {
 
   // keep real versions only (skips git urls, file: links, ranges), one entry per name@version
   const unique = new Map<string, Pkg>()
-  for (const p of packages.filter((p) => /^\d+\.\d+\.\d+/.test(p.version ?? ''))) {
+  for (const p of packages.filter((p) => /^\d+\.\d+\.\d+([-+][\w.+-]+)?$/.test(p.version ?? ''))) {
     const key = p.name + '@' + p.version
     const seen = unique.get(key)
     unique.set(key, seen ? { ...p, dev: seen.dev && p.dev, direct: seen.direct || p.direct } : p)
   }
-  return { file: lock ? 'package-lock.json' : 'package.json', packages: [...unique.values()] }
+  const found = [...unique.values()]
+  const unclear = [...direct].filter((name) => !found.some((p) => p.name === name)) // for example "latest" without a lock file
+  return { file: lock ? 'package-lock.json' : 'package.json', packages: found, unclear }
 }
 
 function compareVersions(a: string, b: string) {
@@ -97,7 +101,9 @@ async function osvDetails(ids: string[]) {
     await Promise.all(
       ids.slice(i, i + 20).map(async (id) => {
         const res = await fetchRetry(`${OSV}/vulns/${id}`)
-        if (res.ok) details.set(id, await res.json())
+        // without the details we would report the package as safe
+        if (!res.ok) throw new Error(`OSV.dev answered ${res.status}`)
+        details.set(id, await res.json())
       }),
     )
   }
@@ -113,12 +119,13 @@ export async function scanDependencies(dir: string) {
 
   const findings: Finding[] = []
   packages.forEach((pkg, i) => {
-    const vulns = idsPerPackage[i].map((id) => details.get(id)).filter(Boolean)
+    const vulns = idsPerPackage[i].map((id) => details.get(id))
     if (!vulns.length) return
 
     const severities = vulns.map((v) => toSeverity(v.database_specific?.severity))
     const fixes = vulns.map((v) => fixedVersion(v, pkg)).filter(Boolean).sort(compareVersions)
-    const upgradeTo = fixes.at(-1) // fixes all of them
+    const upgradeTo = fixes.at(-1) // the highest one covers the others
+    const unfixed = vulns.length - fixes.length
     const lines = vulns.map((v) => {
       const cve = v.aliases?.find((a: string) => a.startsWith('CVE-'))
       return `${v.id}${cve ? ` (${cve})` : ''}: ${v.summary ?? 'no summary'}`
@@ -133,7 +140,7 @@ export async function scanDependencies(dir: string) {
       file,
       details: lines.join('\n'),
       fix: upgradeTo
-        ? `Upgrade ${pkg.name} to ${upgradeTo} or later.${pkg.direct ? '' : ' It comes in through another package: upgrade that one, or set the version with "overrides" in package.json.'}`
+        ? `Upgrade ${pkg.name} to ${upgradeTo} or later.${pkg.direct ? '' : ' It comes in through another package: upgrade that one, or set the version with "overrides" in package.json.'}${unfixed ? ` ${unfixed} of the ${vulns.length} have no fixed version yet.` : ''}`
         : `No fixed version is published. Replace or remove ${pkg.name}.`,
       package: { ...pkg, fixedIn: upgradeTo },
     })

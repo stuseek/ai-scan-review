@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { maskSecrets } from '../scanners/secrets.js'
 import type { Tool } from './loop.js'
 
+const lineNumber = z.number().refine((n) => Number.isInteger(n) && n > 0, 'Line numbers are whole and start at 1')
 export const MAX_LINES = 250
 const CODE_FILE = /\.(js|jsx|ts|tsx|mjs|cjs)$/
 const LOCK_FILE = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/
@@ -48,15 +49,14 @@ export function repoTools(dir: string, files: string[]) {
     description: `Read lines of a file, with line numbers. At most ${MAX_LINES} lines per call.`,
     schema: z.strictObject({
       path: z.string(),
-      from_line: z.number().describe('First line, starting at 1'),
-      to_line: z.number().describe('Last line'),
+      from_line: lineNumber.describe('First line, starting at 1'),
+      to_line: lineNumber.describe('Last line'),
     }),
     run: async ({ path, from_line, to_line }) => {
       const lines = (await read(path)).split('\n')
-      const from = Math.max(1, from_line)
-      const to = Math.min(lines.length, to_line, from + MAX_LINES - 1)
-      const body = lines.slice(from - 1, to).map((line, i) => `${from + i}: ${line}`).join('\n')
-      return `<file path="${path}" lines="${from}-${to}" total="${lines.length}">\n${maskSecrets(body)}\n</file>`
+      const to = Math.min(lines.length, to_line, from_line + MAX_LINES - 1)
+      const body = lines.slice(from_line - 1, to).map((line, i) => `${from_line + i}: ${line}`).join('\n')
+      return `<file path="${path}" lines="${from_line}-${to}" total="${lines.length}">\n${maskSecrets(body)}\n</file>`
     },
   }
 
@@ -102,11 +102,12 @@ export function repoTools(dir: string, files: string[]) {
   const replace_lines: Tool = {
     name: 'replace_lines',
     description: 'Replace a range of lines in an existing file. old_text must be the current text of these lines, copied from read_file without the line numbers. Line numbers after the change shift, so read the file again before the next change in it.',
-    schema: z.strictObject({ path: z.string(), from_line: z.number(), to_line: z.number(), old_text: z.string(), new_text: z.string() }),
+    schema: z.strictObject({ path: z.string(), from_line: lineNumber, to_line: lineNumber, old_text: z.string(), new_text: z.string() }),
     run: async ({ path, from_line, to_line, old_text, new_text }) => {
       if (!files.includes(path)) throw new Error('No such file')
       if (new_text.includes('****')) throw new Error('new_text contains a masked secret value')
       const lines = (await read(path)).split('\n')
+      if (to_line < from_line || to_line > lines.length) throw new Error(`No such lines, the file has ${lines.length}`)
       const current = lines.slice(from_line - 1, to_line).join('\n')
       if (old_text.trim() !== current.trim() && old_text.trim() !== maskSecrets(current).trim()) {
         throw new Error('old_text does not match these lines. They are now:\n' + maskSecrets(current))

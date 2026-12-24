@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { fixAccepted } from '../../../server/types'
 import { findingAction, type Finding, type Meta, type Scan } from '../api'
 import { runName, type AgentRun } from '../runs'
 import { ErrorText, StatusIcon, repoName } from '../ui'
@@ -72,10 +73,10 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
           <Diff text={patch.diff} />
           <p><b className="font-semibold">Check after the fix: {CHECK[patch.check.verdict].toLowerCase()}.</b> {patch.check.reason}</p>
           {patch.check.breaksCode && <ErrorText>This fix may break the code.</ErrorText>}
-          <p className="text-muted">Tests were not run.{f.package?.direct && ' Run npm install to update the lock file.'}{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
+          <p className="text-muted">Tests were not run.{f.category === 'secret' && ' The old value stays in the git history, so rotate it.'}</p>
           {patch.prUrl ? (
             <a className="btn" href={patch.prUrl} target="_blank" rel="noreferrer">View pull request</a>
-          ) : (
+          ) : fixAccepted(f) && (
             <div className="flex flex-wrap items-center gap-2">
               <button className="btn btn-primary disabled:opacity-50" disabled={!!busy || !meta.canOpenPr} onClick={() => run('pr')}>Open pull request</button>
               {!meta.canOpenPr && <span className="text-muted">Add a GITHUB_TOKEN with write access to .env.</span>}
@@ -84,7 +85,7 @@ export function FindingActions({ scan, f, meta, runs, onChange, start }: Props) 
         </div>
       )}
       {runs.map((r) => (
-        <details key={r.label} open={r.status === 'running'}>
+        <details key={r.runId} open={r.status === 'running'}>
           <summary className="text-fg-2">{runName(meta.agents, r)} agent steps</summary>
           <div className="mt-2"><Feed runs={[r]} name={runName(meta.agents, r)} live={r.status === 'running'} /></div>
         </details>

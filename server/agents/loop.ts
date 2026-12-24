@@ -90,7 +90,9 @@ export async function runAgent(opts: {
       }
       if (res.stop_reason === 'refusal') throw new Error(`Claude declined this step (${res.stop_details?.category ?? 'no category'})`)
 
-      const calls = res.content.filter((b) => b.type === 'tool_use')
+      // one after another, the finish tool last: two edits of one file must not overwrite each other
+      const isFinish = (call: { name: string }) => Number(call.name === finish.name)
+      const calls = res.content.filter((b) => b.type === 'tool_use').sort((a, b) => isFinish(a) - isFinish(b))
       if (!calls.length) {
         messages.push({ role: 'user', content: `Continue. When you are done, call ${finish.name}.` })
         save('running')
@@ -98,24 +100,23 @@ export async function runAgent(opts: {
       }
 
       let result: unknown
-      const results = await Promise.all(
-        calls.map(async (call): Promise<BetaToolResultBlockParam> => {
-          emit(scanId, label, 'tool_call', { callId: call.id, tool: call.name, input: call.input })
-          const tool = tools.find((t) => t.name === call.name)!
-          let output: string
-          let isError = false
-          try {
-            const input = tool.schema.parse(call.input)
-            output = await tool.run(input)
-            if (tool === finish) result = input // the finish tool can throw to refuse the result, then the agent goes on
-          } catch (err) {
-            output = 'Error: ' + (err instanceof Error ? err.message : String(err))
-            isError = true
-          }
-          emit(scanId, label, 'tool_result', { callId: call.id, tool: call.name, output: output.slice(0, 2000), isError })
-          return { type: 'tool_result', tool_use_id: call.id, content: output, is_error: isError }
-        }),
-      )
+      const results: BetaToolResultBlockParam[] = []
+      for (const call of calls) {
+        emit(scanId, label, 'tool_call', { callId: call.id, tool: call.name, input: call.input })
+        const tool = tools.find((t) => t.name === call.name)!
+        let output: string
+        let isError = false
+        try {
+          const input = tool.schema.parse(call.input)
+          output = await tool.run(input)
+          if (tool === finish) result = input // the finish tool can throw to refuse the result, then the agent goes on
+        } catch (err) {
+          output = 'Error: ' + (err instanceof Error ? err.message : String(err))
+          isError = true
+        }
+        emit(scanId, label, 'tool_result', { callId: call.id, tool: call.name, output: output.slice(0, 2000), isError })
+        results.push({ type: 'tool_result', tool_use_id: call.id, content: output, is_error: isError })
+      }
       messages.push({ role: 'user', content: results })
 
       if (result !== undefined) {

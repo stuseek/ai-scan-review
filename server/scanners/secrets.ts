@@ -17,7 +17,7 @@ const ENV_FILE = /^\.env(\.(?!example|sample|template)[\w-]+)?$/
 // Keeps only the first 4 characters of a secret, so we never store or send the full value.
 function mask(line: string, rule: Rule) {
   if (rule.id === 'private-key') return line // the header line is not secret
-  return line.replace(rule.pattern, (match) => {
+  return line.replace(new RegExp(rule.pattern, rule.pattern.flags + 'g'), (match) => {
     const quoted = match.match(/(["'])([^"']+)\1$/) // password = "value"
     if (quoted) return match.replace(quoted[2], quoted[2].slice(0, 4) + '****')
     return match.slice(0, 4) + '****' // AKIA..., ghp_...

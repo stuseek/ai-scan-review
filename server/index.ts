@@ -3,17 +3,18 @@ import Fastify from 'fastify'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { createScan, getEvents, getRunLog, getScan, isScanning, listRuns, listScans, updateScan, type Scan, type ScanEvent } from './db.js'
+import { createScan, failInterrupted, getEvents, getRunLog, getScan, isScanning, listRuns, listScans, previousScan, updateScan, type Scan, type ScanEvent } from './db.js'
 import { bus } from './events.js'
 import { loadDemo } from './demo.js'
 import { createFix, openPullRequest, revalidate } from './fix.js'
 import { GITHUB_URL } from './github.js'
 import { meta } from './meta.js'
-import { rank } from './report.js'
+import { updateReport } from './report.js'
 import { runScan, statsOf, stopScan } from './scan.js'
 import type { Finding } from './types.js'
 
 loadDemo()
+failInterrupted()
 
 const app = Fastify({ logger: true })
 
@@ -58,13 +59,15 @@ const Mark = z.strictObject({ verdict: z.enum(['confirmed', 'false_positive']), 
 
 async function mark(scan: Scan, finding: Finding, body: unknown) {
   const { verdict, reason } = Mark.parse(body)
+  // the next scan takes the marks from the newest one
+  if (isScanning(scan.repoUrl) || previousScan(scan.repoUrl)?.id !== scan.id) throw new Error('Mark it in the newest scan of this repository, when it is done')
   const findings = scan.findings.map((f) => (f.id === finding.id || f.duplicateOf === finding.id ? { ...f, verdict, note: reason, reviewedBy: 'user' } : f))
-  const report = scan.report && { ...scan.report, risk: rank(findings)[0]?.severity ?? ('none' as const) }
-  updateScan(scan.id, { findings, report: report ?? undefined, stats: statsOf(findings, scan.fixed) })
+  updateScan(scan.id, { findings, report: updateReport(scan.report!, findings), stats: statsOf(findings, scan.fixed) })
 }
 
 // Actions on one finding. The answer comes when the work is done, the agent's steps go to /events meanwhile.
 const actions = { revalidate, fix: createFix, pr: openPullRequest, mark }
+const busy = new Set<string>()
 
 app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/scans/:id/findings/:findingId/:action', async (req, reply) => {
   const scan = getScan(req.params.id)
@@ -72,12 +75,17 @@ app.post<{ Params: { id: string; findingId: string; action: string } }>('/api/sc
   const action = Object.hasOwn(actions, req.params.action) && actions[req.params.action as keyof typeof actions]
   if (!scan || !finding || !action) return reply.code(404).send({ error: 'Not found' })
   if (scan.status !== 'done') return reply.code(409).send({ error: 'Wait until the scan is done' })
+  const key = scan.id + finding.id
+  if (busy.has(key)) return reply.code(409).send({ error: 'Something else is running for this finding' })
+  busy.add(key)
   try {
     await action(scan, finding, req.body)
     return { ok: true }
   } catch (err) {
     if (err instanceof z.ZodError) return reply.code(400).send({ error: err.issues[0].message })
     return reply.code(502).send({ error: (err as Error).message })
+  } finally {
+    busy.delete(key)
   }
 })
 
@@ -97,6 +105,7 @@ app.get<{ Params: { id: string } }>('/api/scans/:id/events', (req, reply) => {
   if (!getScan(id)) return reply.code(404).send({ error: 'Scan not found' })
   reply.hijack()
   reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
+  reply.raw.flushHeaders()
   const send = (e: ScanEvent) => reply.raw.write(`id: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`)
 
   getEvents(id, Number(req.headers['last-event-id'] ?? 0)).forEach(send)

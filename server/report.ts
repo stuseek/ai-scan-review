@@ -10,6 +10,22 @@ export function rank(findings: Finding[]) {
     .sort((a, b) => level(a) - level(b) || CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category])
 }
 
+// The agents choose the top risks. Drops the ones the user marked as false positive and fills up to 3 by severity,
+// so the list is empty only when nothing is open.
+export function fillTopRisks(chosen: Report['topRisks'], findings: Finding[]) {
+  const open = rank(findings)
+  const confirmed = open.filter((f) => f.verdict === 'confirmed')
+  const kept = chosen.filter((r) => open.some((f) => f.id === r.findingId))
+  const more = basicReport(confirmed.length ? confirmed : open).topRisks.filter((r) => !kept.some((k) => k.findingId === r.findingId))
+  return [...kept, ...more].slice(0, 3)
+}
+
+// The report after the user marked a finding.
+export function updateReport(report: Report, findings: Finding[]): Report {
+  if (!report.byAgents) return basicReport(findings)
+  return { ...report, risk: rank(findings)[0]?.severity ?? 'none', topRisks: fillTopRisks(report.topRisks, findings), outdated: true }
+}
+
 // Report without AI: ranking and fixes come from the rules only.
 export function basicReport(findings: Finding[]): Report {
   const ranked = rank(findings)

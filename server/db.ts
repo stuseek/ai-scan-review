@@ -57,9 +57,6 @@ db.exec(`
   );
 `)
 
-// scans that were running when the server stopped will never finish
-db.prepare("UPDATE scans SET status = 'failed', error = 'Server restarted during the scan' WHERE status NOT IN ('done', 'failed')").run()
-
 export type Scan = {
   id: string
   repoUrl: string
@@ -140,6 +137,20 @@ export function getFix(scanId: string, findingId: string): FixFiles | null {
   return row && { baseCommit: row.base_commit, files: JSON.parse(row.files) }
 }
 
+// Scans and agents that were running when the server stopped will never finish.
+export function failInterrupted() {
+  const message = 'The server restarted'
+  const at = new Date().toISOString()
+  for (const run of db.prepare("SELECT id, scan_id, label FROM agent_runs WHERE status = 'running'").all() as any[]) {
+    db.prepare("UPDATE agent_runs SET status = 'failed', finished_at = ? WHERE id = ?").run(at, run.id)
+    addEvent(run.scan_id, run.label, 'failed', { runId: run.id, message })
+  }
+  for (const { id } of db.prepare("SELECT id FROM scans WHERE status NOT IN ('done', 'failed')").all() as any[]) {
+    updateScan(id, { status: 'failed', error: message, finishedAt: at })
+    addEvent(id, 'pipeline', 'failed', { message })
+  }
+}
+
 // The newest finished scan of the same repository.
 export function previousScan(repoUrl: string) {
   const row: any = db.prepare("SELECT id FROM scans WHERE lower(repo_url) = lower(?) AND status = 'done' ORDER BY created_at DESC LIMIT 1").get(repoUrl)
@@ -154,8 +165,9 @@ export function isScanning(repoUrl: string) {
 export function listScans() {
   const rows: any[] = db
     .prepare(`SELECT s.id, s.repo_url, s.status, s.report, s.settings, s.stats, s.created_at, s.finished_at, ${NUMBER},
-      (SELECT SUM(cost) FROM agent_runs r WHERE r.scan_id = s.id) AS cost
-      FROM scans s ORDER BY s.created_at DESC LIMIT 500`)
+      (SELECT SUM(cost) FROM agent_runs r WHERE r.scan_id = s.id) AS cost,
+      (SELECT COUNT(*) FROM events e WHERE e.scan_id = s.id AND e.type = 'round') AS iterations
+      FROM scans s ORDER BY s.created_at DESC`)
     .all()
   return rows.map((r) => ({
     id: r.id,
@@ -166,6 +178,7 @@ export function listScans() {
     settings: JSON.parse(r.settings),
     stats: r.stats && JSON.parse(r.stats),
     cost: r.cost,
+    iterations: r.iterations,
     createdAt: r.created_at,
     finishedAt: r.finished_at,
   }))

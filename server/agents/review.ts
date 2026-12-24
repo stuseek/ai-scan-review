@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { updateScan } from '../db.js'
 import { emit } from '../events.js'
-import { rank } from '../report.js'
+import { fillTopRisks, rank } from '../report.js'
 import { fingerprint } from '../scanners/files.js'
 import { maskSecrets } from '../scanners/secrets.js'
 import { SEVERITIES, type Finding, type Report, type ScanSettings } from '../types.js'
@@ -120,6 +120,13 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     return result as z.infer<T>
   }
 
+  // the model sometimes writes finding ids, show the place in the code instead
+  const readable = (text: string) =>
+    text.replace(/\b[0-9a-f]{12}\b/g, (id) => {
+      const f = byId.get(id)
+      return f ? f.package ? f.package.name : f.file + (f.line ? ':' + f.line : '') : id
+    })
+
   // A new issue from an agent is kept only if its line really exists in the repo.
   async function checkEvidence(file: string, lineNo: number, text: string) {
     if (!files.includes(file)) return null
@@ -168,7 +175,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     const verdicts = { confirmed: 0, false_positive: 0, unsure: 0 }
     for (const review of result.reviews) {
       for (const f of review.finding_ids.map((id) => byId.get(id))) {
-        if (!f || f.reviewedBy === 'user') continue
+        if (!f || !assigned.includes(f) || f.reviewedBy === 'user') continue
         Object.assign(f, { verdict: review.verdict, severity: review.severity, reason: review.reason, reviewedBy: agentId })
         verdicts[review.verdict]++
       }
@@ -219,7 +226,7 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     for (const r of reviews) {
       const f = issues.find((f) => f.id === r.finding_id)
       if (!f) continue
-      Object.assign(f, { verdict: r.verdict, severity: r.severity, validation: r.reason })
+      Object.assign(f, { verdict: r.verdict, severity: r.severity, validation: readable(r.reason) })
       verdicts[r.verdict]++
       emit(scanId, label, 'validated', { title: f.title, verdict: r.verdict, reason: r.reason })
     }
@@ -229,8 +236,6 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
   async function runIteration(round: number, kind: 'lead' | 'brainstormer', reason: string, tasks: Task[]) {
     emit(scanId, 'pipeline', 'round', { round, kind, reason, tasks: tasks.map(({ agent, task }) => ({ agent, task })) })
     const results = await Promise.allSettled(tasks.map(runSpecialist))
-    if (results.every((r) => r.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason
-
     const added = results.flatMap((r) => (r.status === 'fulfilled' ? r.value.added : []))
     if (added.length) await validate(added).catch(() => {}) // the failure is in the log, the issues stay "unsure"
     tasks.forEach((t, i) => {
@@ -307,12 +312,13 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
 
   // the brainstormer always gets one iteration, and more when the lead is out of ideas, until it has none either
   for (let extra = 0; extra < (exhausted ? BRAINSTORM_ROUNDS : 1) && !stopped(); extra++) {
-    const { ideas } = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, await brief()].join('\n\n'), ['submit_ideas', submitIdeas]).catch(() => ({ ideas: [] }))
-    if (!ideas.length) {
+    const answer = await run(BRAINSTORMER, BRAINSTORMER_PROMPT, [inventory, await brief()].join('\n\n'), ['submit_ideas', submitIdeas]).catch(() => null)
+    if (!answer) break // the failure is in its log, write the report with what we have
+    if (!answer.ideas.length) {
       emit(scanId, 'pipeline', 'exhausted', { reason: 'The Brainstormer has no new ideas either.' })
       break
     }
-    await runIteration(++round, 'brainstormer', 'New ideas from the Brainstormer.', ideas.slice(0, MAX_TASKS).map((i) => ({ agent: i.agent, task: i.idea, finding_ids: [] })))
+    await runIteration(++round, 'brainstormer', 'New ideas from the Brainstormer.', answer.ideas.slice(0, MAX_TASKS).map((i) => ({ agent: i.agent, task: i.idea, finding_ids: [] })))
   }
   if (stopped()) emit(scanId, 'pipeline', 'stopped', {})
 
@@ -341,19 +347,15 @@ export async function reviewWithAgents({ scanId, repoUrl, dir, files, findings, 
     'lead report',
   )
 
-  // the model sometimes still writes finding ids, show the place in the code instead
-  const readable = (text: string) =>
-    text.replace(/\b[0-9a-f]{12}\b/g, (id) => {
-      const f = byId.get(id)
-      return f ? f.package ? f.package.name : f.file + (f.line ? ':' + f.line : '') : id
-    })
   return {
     risk: rank(findings)[0]?.severity ?? 'none',
     summary: readable(result.summary),
-    topRisks: result.top_risks
-      .filter((r) => byId.has(r.finding_id))
-      .slice(0, 3)
-      .map((r) => ({ findingId: r.finding_id, title: byId.get(r.finding_id)!.title, why: readable(r.why), fix: readable(r.fix) })),
+    topRisks: fillTopRisks(
+      result.top_risks
+        .filter((r) => byId.has(r.finding_id))
+        .map((r) => ({ findingId: r.finding_id, title: byId.get(r.finding_id)!.title, why: readable(r.why), fix: readable(r.fix) })),
+      findings,
+    ),
     nextSteps: result.next_steps.map(readable),
     pentestPlan: plan.steps
       .filter((s) => byId.has(s.finding_id))

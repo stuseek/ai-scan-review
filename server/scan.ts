@@ -33,7 +33,7 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
   const state = { stop: false }
   running.set(id, state)
   const previous = previousScan(repoUrl)
-  const dir = await mkdtemp(join(tmpdir(), 'scan-'))
+  let dir = ''
   const status = (status: string, message: string) => {
     updateScan(id, { status })
     emit(id, 'pipeline', 'status', { status, message })
@@ -47,8 +47,10 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
 
   try {
     status('downloading', `Downloading ${repoUrl}`)
+    dir = await mkdtemp(join(tmpdir(), 'scan-'))
     await downloadRepo(repoUrl, dir)
     const files = await listFiles(dir)
+    if (!files.length) throw new Error('No files to scan in this repository')
 
     status('scanning', `Running the scanners on ${files.length} files`)
     const results = await Promise.all([
@@ -86,6 +88,6 @@ export async function runScan(id: string, repoUrl: string, settings: ScanSetting
     emit(id, 'pipeline', 'failed', { message })
   } finally {
     running.delete(id)
-    await rm(dir, { recursive: true, force: true })
+    if (dir) await rm(dir, { recursive: true, force: true })
   }
 }

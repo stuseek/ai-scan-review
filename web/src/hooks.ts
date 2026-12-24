@@ -6,7 +6,12 @@ export function useApi<T>(path: string, key: unknown = null) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    api<T>(path).then(setData, (e) => setError(e.message))
+    let old = false // a slow answer must not replace a newer one
+    api<T>(path).then(
+      (d) => { if (!old) { setData(d); setError(null) } },
+      (e) => { if (!old) setError(e.message) },
+    )
+    return () => { old = true }
   }, [path, key])
   return { data, error }
 }

@@ -63,6 +63,17 @@ it('gives the brainstormer one iteration when the lead used all of its own', asy
   expect(started.map((s) => s.label)).toEqual(['lead', 'auth', 'brainstormer', 'auth #2', 'lead report'])
 })
 
+it('an agent changes only its own findings, and open findings always give top risks', async () => {
+  const ci = { id: 'c1', category: 'ci', rule: 'r', title: 'T', severity: 'high', file: 'a.js', fix: 'f', verdict: 'confirmed', reviewedBy: 'supply_chain' } as Finding
+  answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'auth', task: 'Look', finding_ids: [] }] }]
+  answers.auth = [{ ...nothing, reviews: [{ finding_ids: ['c1'], verdict: 'false_positive', severity: 'low', reason: 'no' }] }]
+  answers['lead report'] = [report]
+  const settings = { rounds: 1 }
+  const result = await reviewWithAgents({ scanId: createScan('https://github.com/me/x', settings), repoUrl: 'x', dir, files: ['a.js'], findings: [ci], settings, stopped: () => false })
+  expect(ci).toMatchObject({ verdict: 'confirmed', severity: 'high' })
+  expect(result.topRisks.map((r) => r.findingId)).toEqual(['c1'])
+})
+
 it('never changes the verdict of the user', async () => {
   const mine = { id: 'aaaaaaaaaaaa', category: 'ci', rule: 'r', title: 'T', severity: 'low', file: 'a.js', fix: 'f', verdict: 'false_positive', reviewedBy: 'user', note: 'test code' } as Finding
   answers.lead = [{ reason: 'x', exhausted: false, tasks: [{ agent: 'supply_chain', task: 'Look', finding_ids: [] }] }]

@@ -48,7 +48,7 @@ export function ScanPage({ id, url }: { id: string; url: URL }) {
         <Status value={scan.status} />
         {scan.settings.demo && <DemoTag />}
         {scan.status === 'reviewing' && (
-          <button className="btn disabled:opacity-50" disabled={stopping} onClick={() => { setStopping(true); stopScan(id) }}>
+          <button className="btn disabled:opacity-50" disabled={stopping} onClick={() => { setStopping(true); stopScan(id).catch(() => setStopping(false)) }}>
             {stopping ? 'Finishing after this iteration…' : 'Finish early'}
           </button>
         )}

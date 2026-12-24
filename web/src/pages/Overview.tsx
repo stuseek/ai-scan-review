@@ -21,10 +21,11 @@ export function Overview({ scan, meta, events, runs, rounds }: { scan: Scan; met
           <Section title="Summary">
             {!report.byAgents && <p className="mb-2 font-medium">Built by rules, without agents.</p>}
             <p className="max-w-[80ch] text-fg-2">{report.summary}</p>
+            {report.outdated && <p className="mt-2 text-muted">You marked findings after this summary and the next steps were written.</p>}
           </Section>
           <Section title="Fix first">
             <ol className="panel divide-y divide-line">
-              {report.topRisks.filter((r) => isOpen(r.findingId)).map((r, i) => (
+              {report.topRisks.map((r, i) => (
                 <li key={r.findingId} className="flex gap-4 p-4">
                   <span className="font-mono text-muted">{i + 1}</span>
                   <div className="min-w-0 space-y-1">
@@ -114,11 +115,11 @@ function Changes({ scan }: { scan: Scan }) {
   return (
     <Section title="Since the last scan">
       <p className="text-fg-2">
-        <Link to={`/scans/${scan.id}?tab=findings&state=new`} className="text-accent hover:underline">{fresh.length} new</Link>, {scan.fixed.length} fixed, {scan.findings.filter((f) => f.known && !f.duplicateOf).length} already known.
+        <Link to={`/scans/${scan.id}?tab=findings&state=new`} className="text-accent hover:underline">{fresh.length} new</Link>, {scan.fixed.length} gone, {scan.findings.filter((f) => f.known && !f.duplicateOf).length} already known.
       </p>
       {!!scan.fixed.length && (
         <details className="mt-2">
-          <summary>Fixed findings</summary>
+          <summary>Not found any more</summary>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-fg-2">{scan.fixed.map((f) => <li key={f.id}>{f.title}{!f.package && ` (${f.file})`}</li>)}</ul>
         </details>
       )}
@@ -145,7 +146,7 @@ function Progress({ meta, events, runs, rounds }: { meta: Meta; events: ScanEven
                 <li key={e.id}>{meta.scanners.find((s) => s.id === e.data.name)?.name ?? e.data.name}: {plural(e.data.findings, 'finding')} in {(e.data.ms / 1000).toFixed(1)} s</li>
               ))}
               {s.data.status === 'reviewing' && runs.filter((r) => r.status === 'running').map((r) => (
-                <li key={r.label} className="flex items-center gap-2"><StatusIcon status={r.status} /> {runName(meta.agents, r)}: {plural(r.toolCalls, 'tool call')}</li>
+                <li key={r.runId} className="flex items-center gap-2"><StatusIcon status={r.status} /> {runName(meta.agents, r)}: {plural(r.toolCalls, 'tool call')}</li>
               ))}
             </ul>
           </li>

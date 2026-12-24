@@ -10,6 +10,8 @@ export async function carryOver(previous: Finding[], current: Finding[], dir: st
   const findings: Finding[] = current.map((f) => {
     const before = old.get(f.id)
     if (!before) return { ...f, known: false }
+    // new advisories for the same version of a package: the old verdict was about something else
+    if (before.details !== f.details && before.reviewedBy !== 'user') return { ...f, known: true }
     const { severity, verdict, reason, reviewedBy, note, duplicateOf } = before
     return { ...f, severity, verdict, reason, reviewedBy, note, duplicateOf, known: true }
   })

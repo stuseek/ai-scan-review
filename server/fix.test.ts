@@ -59,6 +59,14 @@ it('writes nothing when the token has no write access', async () => {
   expect(calls.every((c) => c.method === 'GET')).toBe(true)
 })
 
+it('does not open a pull request with a fix that failed its check', async () => {
+  const calls = mockGithub(true)
+  const scan = scanWithFix()
+  const patch = { ...finding.patch!, check: { verdict: 'fixed' as const, reason: 'No import.', breaksCode: true } }
+  await expect(openPullRequest(scan, { ...finding, patch })).rejects.toThrow('did not pass its check')
+  expect(calls).toEqual([])
+})
+
 it('knows which version steps can break the code', () => {
   expect(isBreaking('1.2.3', '1.9.0')).toBe(false)
   expect(isBreaking('0.4.23', '1.1.4')).toBe(true)

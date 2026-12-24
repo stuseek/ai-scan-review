@@ -42,7 +42,7 @@ export function ProjectPage({ name }: { name: string }) {
       {done && (
         <Section title="Latest result">
           <div className="panel flex flex-wrap items-center gap-x-10 gap-y-4 p-4">
-            {[['Open findings', done.stats?.open], ...(done.number > 1 ? [['New', done.stats?.new], ['Fixed', done.stats?.fixed]] : [])].map(([label, value]) => (
+            {[['Open findings', done.stats?.open], ...(done.number > 1 ? [['New', done.stats?.new], ['Gone', done.stats?.fixed]] : [])].map(([label, value]) => (
               <div key={label}>
                 <div className="text-xs text-muted">{label}</div>
                 <div className="font-mono text-2xl leading-8 font-medium">{value}</div>
@@ -59,7 +59,7 @@ export function ProjectPage({ name }: { name: string }) {
       <Section title="Scans">
         <div className="panel overflow-x-auto">
           <table className="min-w-[940px] whitespace-nowrap">
-            <thead><tr><th>Scan</th><th>Status</th><th>Risk</th><th className="text-right">Open</th><th className="text-right">New</th><th className="text-right">Fixed</th><th className="text-right">Iterations</th><th className="text-right">Time</th><th className="text-right">Cost</th><th>Started</th></tr></thead>
+            <thead><tr><th>Scan</th><th>Status</th><th>Risk</th><th className="text-right">Open</th><th className="text-right">New</th><th className="text-right">Gone</th><th className="text-right">Iterations</th><th className="text-right">Time</th><th className="text-right">Cost</th><th>Started</th></tr></thead>
             <tbody>
               {shown.map((s) => (
                 <tr key={s.id}>
@@ -69,7 +69,7 @@ export function ProjectPage({ name }: { name: string }) {
                   <td className="numeric">{s.stats?.open ?? '—'}</td>
                   <td className="numeric">{s.number > 1 && s.stats ? s.stats.new : '—'}</td>
                   <td className="numeric">{s.number > 1 && s.stats ? s.stats.fixed : '—'}</td>
-                  <td className="numeric">{s.settings.rounds}</td>
+                  <td className="numeric">{s.iterations || '—'}</td>
                   <td className="numeric">{s.finishedAt ? clock(Date.parse(s.finishedAt) - Date.parse(s.createdAt)) : '—'}</td>
                   <td className="numeric">{s.cost ? money(s.cost) : '—'}</td>
                   <td className="whitespace-nowrap text-muted">{new Date(s.createdAt).toLocaleString()}</td>

@@ -10,6 +10,7 @@ export type ScanSummary = {
   settings: ScanSettings
   stats: ScanStats | null
   cost: number | null
+  iterations: number
   createdAt: string
   finishedAt: string | null
 }

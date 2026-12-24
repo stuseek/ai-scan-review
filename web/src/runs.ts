@@ -36,13 +36,15 @@ export function runTitle(agents: AgentInfo[], run: AgentRun, rounds: Round[]) {
 }
 
 export function agentRuns(events: ScanEvent[]): AgentRun[] {
-  const runs = new Map<string, AgentRun>()
+  const runs: AgentRun[] = []
+  const current = new Map<string, AgentRun>() // by label: Fixer and Verifier can run again with the same one
   for (const e of events) {
     if (e.agent === 'pipeline') continue
-    let run = runs.get(e.agent)
+    let run = current.get(e.agent)
     if (!run || e.type === 'started') {
       run = { label: e.agent, agent: e.agent.split(' ')[0], status: 'running', startedAt: e.at, inputTokens: 0, outputTokens: 0, cost: 0, toolCalls: 0, newFindings: 0, rejected: 0, events: [] }
-      runs.set(e.agent, run)
+      runs.push(run)
+      current.set(e.agent, run)
     }
     run.events.push(e)
     const d = e.data
@@ -55,7 +57,7 @@ export function agentRuns(events: ScanEvent[]): AgentRun[] {
     if (e.type === 'finished') Object.assign(run, { status: 'done', finishedAt: e.at })
     if (e.type === 'failed') Object.assign(run, { status: 'failed', error: d.message, finishedAt: e.at })
   }
-  return [...runs.values()]
+  return runs
 }
 
 export type Round = {

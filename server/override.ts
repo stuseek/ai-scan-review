@@ -21,17 +21,27 @@ export async function overridePackage(dir: string, name: string, oldVersion: str
     if (path.endsWith('node_modules/' + name) && p.version === oldVersion) delete lock.packages[path]
   }
 
+  await writeFile(join(dir, 'package-lock.json'), await npmLock(packageJson, JSON.stringify(lock)))
+  await writeFile(join(dir, 'package.json'), packageJson)
+}
+
+// Updates package-lock.json after a change in package.json.
+export async function updateLock(dir: string) {
+  const read = (name: string) => readFile(join(dir, name), 'utf8')
+  await writeFile(join(dir, 'package-lock.json'), await npmLock(await read('package.json'), await read('package-lock.json')))
+}
+
+async function npmLock(packageJson: string, lock: string) {
   // an empty folder and a clean environment: npm must not read .npmrc of the repository, or see our keys
   const work = await mkdtemp(join(tmpdir(), 'npm-'))
   try {
     await writeFile(join(work, 'package.json'), packageJson)
-    await writeFile(join(work, 'package-lock.json'), JSON.stringify(lock))
+    await writeFile(join(work, 'package-lock.json'), lock)
     const args = ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org']
     await promisify(execFile)('npm', args, { cwd: work, env: { PATH: process.env.PATH, HOME: work }, timeout: 120_000 }).catch((err) => {
       throw new Error('npm could not update the lock file: ' + String(err.stderr || err.message).slice(0, 500))
     })
-    await writeFile(join(dir, 'package.json'), packageJson)
-    await writeFile(join(dir, 'package-lock.json'), await readFile(join(work, 'package-lock.json')))
+    return await readFile(join(work, 'package-lock.json'), 'utf8')
   } finally {
     await rm(work, { recursive: true, force: true })
   }

@@ -15,7 +15,7 @@ export const dockerRules: Rule[] = [
   { id: 'curl-pipe-sh', title: 'Script downloaded and run in one step', severity: 'medium', pattern: /(curl|wget)[^|]*\|\s*(ba)?sh/, fix: 'Download the script, check its checksum, then run it.' },
 ]
 
-export const rootUserRule: Rule = { id: 'root-user', title: 'Container runs as root', severity: 'medium', pattern: /^USER\s+(?!root\b)\S+/m, fix: 'Add a non-root USER instruction before CMD.' }
+export const rootUserRule: Rule = { id: 'root-user', title: 'Container runs as root', severity: 'medium', pattern: /^USER\s+(?!(root|0)\b)\S+/i, fix: 'Add a non-root USER instruction before CMD.' }
 
 export async function scanCi(dir: string, files: string[]) {
   const workflows = files.filter((f) => /^\.github\/workflows\/.+\.ya?ml$/.test(f))
@@ -25,10 +25,10 @@ export async function scanCi(dir: string, files: string[]) {
     ...(await matchRules(dir, dockerfiles, dockerRules, 'ci')),
   ]
 
-  // rootUserRule looks at the whole file: no USER line means the container runs as root
+  // the last USER of the last stage counts, without one the container runs as root
   for (const file of dockerfiles) {
-    const text = await readFile(join(dir, file), 'utf8')
-    if (rootUserRule.pattern.test(text)) continue
+    const lastStage = (await readFile(join(dir, file), 'utf8')).split(/^FROM\s/im).at(-1)!
+    if (rootUserRule.pattern.test(lastStage.match(/^USER\s.*/gim)?.at(-1) ?? '')) continue
     findings.push({
       id: fingerprint('ci', rootUserRule.id, file),
       category: 'ci',

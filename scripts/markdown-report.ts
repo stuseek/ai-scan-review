@@ -47,7 +47,7 @@ ${list(code)}
 
 ## Proposed fixes
 
-${fixes.map((f) => folded(`${cell(f.title)} (${cell(place(f))})`, `${cell(f.patch!.summary)}\n\n~~~~diff\n${f.patch!.diff.trimEnd()}\n~~~~`)).join('\n\n')}
+${fixes.map((f) => folded(`${cell(f.title)} (${cell(place(f))})`, `${cell(f.patch!.summary)}\n\n~~~~diff\n${f.patch!.diff.trimEnd()}\n~~~~\n\nCheck after the fix: **${f.patch!.check.verdict}**. ${cell(f.patch!.check.reason)} Tests were not run.`)).join('\n\n')}
 
 ## Retest plan
 

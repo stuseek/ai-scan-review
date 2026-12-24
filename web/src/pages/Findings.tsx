@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState } from 'react'
-import { SEVERITIES } from '../../../server/types'
+import { SEVERITIES, fixAccepted } from '../../../server/types'
 import type { Finding, Meta, Scan } from '../api'
 import type { AgentRun } from '../runs'
 import { Empty, Severity, usePages } from '../ui'
 import { FindingActions, canFix, type RowAction } from './FindingActions'
 
 const VERDICTS: Record<string, string> = { confirmed: 'Confirmed', false_positive: 'False positive', unsure: 'Unsure', none: 'Not reviewed' }
+const stateOf = (f: Finding) => (f.known ? 'known' : f.verdict === 'false_positive' ? '' : 'new')
 const verdictOf = (f: Finding) => f.verdict ?? 'none'
 const CATEGORIES = ['secret', 'code', 'dependency', 'ci'] // order inside one severity
 const NO_FILTERS = { text: '', severity: '', category: '', verdict: '', source: '', state: '' }
@@ -45,7 +46,7 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
       (!filters.severity || f.severity === filters.severity) &&
       (!filters.category || f.category === filters.category) &&
       (!filters.verdict || verdictOf(f) === filters.verdict) &&
-      (!filters.state || (f.known ? 'known' : 'new') === filters.state) &&
+      (!filters.state || stateOf(f) === filters.state) &&
       (!filters.source || (f.foundBy ? 'agent' : 'scanner') === filters.source) &&
       [f, ...duplicatesOf(f)].map((d) => d.title + ' ' + d.file).join(' ').toLowerCase().includes(filters.text.toLowerCase()))
     .sort((a, b) =>
@@ -93,13 +94,13 @@ export function Findings({ scan, meta, actionRuns, onChange, openId, state }: Pr
                       {f.title}
                     </button>
                     {duplicatesOf(f).length > 0 && <span className="ml-2 text-xs whitespace-nowrap text-muted">+{duplicatesOf(f).length} merged</span>}
-                    {scan.number > 1 && !f.known && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}
+                    {scan.number > 1 && stateOf(f) === 'new' && <span className="ml-2 rounded-[2px] bg-running-bg px-1.5 text-xs text-running-fg">New</span>}
                     <div className="mt-0.5 font-mono text-xs text-muted">{f.file.split('/').map((part, i) => (
                       <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>
                     ))}{f.line ? ':' + f.line : ''}</div>
                   </td>
                   <td>{f.category}</td>
-                  <td className="text-fg-2">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? ', fix ready' : ''}</td>
+                  <td className="text-fg-2">{VERDICTS[verdictOf(f)]}{f.reviewedBy === 'user' && ' (you)'}{f.recheck?.verdict === 'fixed' ? ', now fixed' : f.patch?.prUrl ? ', PR open' : f.patch ? (fixAccepted(f) ? ', fix ready' : ', fix failed its check') : ''}</td>
                   <td>{f.foundBy ? agentName(f.foundBy) + ' agent' : 'Scanner'}</td>
                   <td className="finding-actions" onClick={(e) => e.stopPropagation()}>
                     {scan.status === 'done' ? (

@@ -29,6 +29,9 @@ export type Finding = {
   patch?: { summary: string; diff: string; check: Check; prUrl?: string }
 }
 
+// Only a fix that passed its check can become a pull request. For a package, breaksCode is just a warning about a big version step.
+export const fixAccepted = ({ patch, package: pkg }: Finding) => patch?.check.verdict === 'fixed' && (!patch.check.breaksCode || !!pkg)
+
 // Is the problem still in the code?
 export type Check = { verdict: 'fixed' | 'present' | 'unsure'; reason: string; breaksCode?: boolean }
 
@@ -54,4 +57,5 @@ export type Report = {
   nextSteps: string[]
   pentestPlan: { findingId: string; endpoint: string; parameter: string; auth: string; check: string }[]
   byAgents: boolean
+  outdated?: boolean // the user marked findings after the agents wrote the text
 }

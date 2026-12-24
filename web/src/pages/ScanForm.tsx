@@ -38,7 +38,7 @@ export function ScanForm({ repoUrl: fixedUrl, agents }: { repoUrl?: string; agen
       )}
       {agents ? (
         <label className="flex flex-col gap-1">
-          <span className="font-medium">Iterations</span>
+          <span className="font-medium">Lead iterations</span>
           <input type="number" required min={1} max={50} value={rounds} onChange={(e) => setRounds(e.target.valueAsNumber)} className="field w-20 font-mono" />
         </label>
       ) : (

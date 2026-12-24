@@ -83,6 +83,23 @@ describe('agent loop', () => {
     expect(toolResult.data).toMatchObject({ isError: true, output: 'Error: Path is outside the repository' })
   })
 
+  it('keeps both edits of one file from the same answer, and finishes after them', async () => {
+    const dir = await makeRepo()
+    const { replace_lines, read } = repoTools(dir, ['server.js'])
+    const change = (line: number, old_text: string, new_text: string) => ({ type: 'tool_use', id: 't' + line, name: 'replace_lines', input: { path: 'server.js', from_line: line, to_line: line, old_text, new_text } })
+    create.mockResolvedValueOnce(reply([
+      { type: 'tool_use', id: 't0', name: 'done', input: {} },
+      change(1, "app.get('/users/:id', handler)", 'first'),
+      change(2, "const password = 'supe****'", 'second'),
+    ]))
+    let atFinish = ''
+    await runAgent({
+      scanId: 'scan-4', label: 'test', agent: 'test', model: 'claude-opus-5-5', system: 'system', prompt: 'Fix', tools: [replace_lines],
+      finish: { name: 'done', description: 'Finish', schema: z.strictObject({}), run: async () => { atFinish = await read('server.js'); return 'Saved.' } },
+    })
+    expect(atFinish).toBe('first\nsecond')
+  })
+
   it('goes on when the finish tool refuses the result', async () => {
     create
       .mockResolvedValueOnce(reply([{ type: 'tool_use', id: 't1', name: 'done', input: { answer: 'bad' } }]))

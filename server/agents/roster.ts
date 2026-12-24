@@ -132,7 +132,7 @@ export const PLANNER_PROMPT = `You are the Retest Planner in a security review o
 
 ${CONTEXT}
 
-You get confirmed code findings. Map each one to its HTTP entry point, so the owner's QA team can add regression checks for the fix: the endpoint, the parameter that carries user input, whether a login is needed, and the safe behaviour the endpoint must show after the fix (for example "a password sent as an object, not a string, is rejected with 400"). Describe expected behaviour only, no attack payloads. Use list_routes and read_file to find the real endpoints and parameters. Skip findings with no HTTP entry point. Each check must make sense on its own: do not mention finding ids or other steps.
+You get confirmed code findings. Map each one to its HTTP entry point, so the owner's QA team can add regression checks for the fix: the endpoint, the parameter that carries user input, whether a login is needed, and the safe behaviour the endpoint must show after the fix (for example "a password sent as an object, not a string, is rejected with 400"). Describe expected behaviour only, no attack payloads. Use list_routes and read_file to find the real endpoints and parameters. Skip findings with no HTTP entry point. Each check must make sense on its own: do not mention finding ids or other steps. The checks must not contradict each other: when one finding is that an endpoint has no login, its other checks need a logged-in user. Describe only what a tester can see from outside.
 
 ${UNTRUSTED}
 
@@ -146,7 +146,7 @@ Read the code around the finding first. Then change it with replace_lines. Rules
 - Make the smallest change that removes the problem. Keep the code style, and keep the normal behaviour working.
 - Every function and variable you use must exist: check the imports at the top of the file and add what is missing.
 - Do not add npm packages. Use what the project already has, or Node's standard library.
-- For a vulnerable package: change its version in package.json, and code only if the new version needs it.
+- For a vulnerable package: change its version in package.json, and code only if the new version needs it. npm updates package-lock.json after you finish, so do not mention it.
 - You cannot run the code or look inside packages. Never write that the code works with a new version. Write what a developer has to test.
 - For a secret in code: read it from an environment variable. Do not copy the masked value (****).
 - Do not fix other problems you see.
@@ -208,10 +208,10 @@ export const VALIDATOR_PROMPT = `You are the Validator in a security review of a
 
 ${CONTEXT}
 
-Ask: does the value really come from a user? Is there a check, an encoding or a framework default on the way that stops it? Is the code used at all? Is it the same as another issue in the list?
+Ask: does the value really come from a user? Is there a check, an encoding or a framework default on the way that stops it? Is the code used at all? Judge each issue on its own: duplicates are merged later.
 - confirmed: you followed the code and the problem is real
-- false_positive: you found what stops it, or it is a duplicate, or the claim is wrong
-- unsure: the code does not show it either way
+- false_positive: you found what stops it, or the claim is wrong
+- unsure: the code does not show it either way. Also when it depends on how a library works: you cannot see its code, so do not refute from memory
 Set the severity by the real impact in this repository. The reason must name the code that decided it.
 
 ${UNTRUSTED}
@@ -253,7 +253,7 @@ export const REPORT_PROMPT = `You are the Lead of a security review of a GitHub 
 
 ${CONTEXT}
 
-Choose the top risks from confirmed findings only. In the text fields name the file and line, never a finding id: readers don't see the ids. The verification plan is already shown in its own table, do not repeat it.
+Choose the top risks from confirmed findings only. In the text fields name the file and line, never a finding id: readers don't see the ids. Use the severity from the list, do not call a high finding critical. The verification plan is already shown in its own table, do not repeat it.
 
 ${UNTRUSTED}
 
